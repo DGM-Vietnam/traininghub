@@ -1,5 +1,8 @@
 /*!
  * DGM Sales Quiz — tab "Kiểm tra" cho Sales Training Hub
+ * Phiên bản 4.3 (24/12/2026)
+ * Thay đổi: thêm 2 chủ đề "Luật & Nhãn hàng" và "Viết & Giao tiếp" (dùng cùng Quiz.gs 4.3).
+ *
  * Gắn vào Hub: thêm 1 dòng trước </body>:
  *   <script src="quiz/quiz.js"></script>
  * Script tự thêm nút "📝 Kiểm tra" vào thanh menu, sub-menu và nội dung.
@@ -32,7 +35,7 @@
   function pctClass(p) { return p == null ? '' : p >= 80 ? 'good' : p >= 65 ? 'mid' : 'bad'; }
   var REGION_VI = { North: 'Miền Bắc', Central: 'Miền Trung', South: 'Miền Nam', Nationwide: 'Toàn quốc', All: 'Toàn quốc' };
   var CH_VI = { GT: 'GT', MT: 'MT', HRC: 'B2B/HoReCa', BO: 'Back Office', ALL: 'Quản lý' };
-  var TOPIC_VI = { CTY: 'Công ty & Thương hiệu', SP: 'Sản phẩm & Điểm mạnh', DT: 'Đối thủ & Định vị', KN: 'Kỹ năng bán hàng', QT: 'Quy trình & Checklist', APP: 'Ứng dụng & Công cụ số', SAM: 'Sampling', NCD: 'Nước cốt dừa 65ml' };
+  var TOPIC_VI = { CTY: 'Công ty & Thương hiệu', SP: 'Sản phẩm & Điểm mạnh', DT: 'Đối thủ & Định vị', KN: 'Kỹ năng bán hàng', QT: 'Quy trình & Checklist', APP: 'Ứng dụng báo cáo', SAM: 'Sampling', NCD: 'Nước cốt dừa 65ml', LUAT: 'Luật & Nhãn hàng', VIET: 'Viết & Giao tiếp' };
   var TRACK_VI = { ALL: 'Chung', GT: 'Kênh GT', MT: 'Kênh MT', HRC: 'B2B / HoReCa', BO: 'Back Office', AUTO: 'Theo kênh nhân viên' };
   var LEVEL_VI = { AUTO: 'Theo chức danh', CO_BAN: 'Cơ bản', NANG_CAO: 'Nâng cao' };
   var LVL_VI = { 1: 'Cơ bản', 2: 'Trung bình', 3: 'Nâng cao' };

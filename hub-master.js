@@ -1,5 +1,12 @@
 /*
  * DGM TRAINING HUB — MASTER DATA CONNECTOR  (hub-master.js)
+ * Phiên bản 1.1 (24/12/2026)
+ * Thay đổi:
+ *  1. Điền ảnh sản phẩm từ master vào trang "Sản phẩm chủ lực" (thẻ có data-sku).
+ *  2. Chưa tải được master thì giữ nguyên thẻ chứng nhận có sẵn, không hiện ô trống.
+ *  3. Số chứng nhận còn là số giữ chỗ (XXXX) thì chưa hiện số và ngày hiệu lực.
+ *  4. Ảnh tải nhỏ hơn để chạy nhẹ trên máy cũ; ô tìm kiếm gõ không dấu vẫn ra.
+ *  5. Số trong bảng dinh dưỡng, thành phần viết đúng kiểu tiếng Việt (12,5%).
  * ------------------------------------------------------------
  * Lấy danh mục sản phẩm, thành phần, dị ứng, dinh dưỡng, claim và chứng chỉ
  * từ Google Sheet DGM_Hub_Master. Master data là nguồn duy nhất: dữ liệu cũ
@@ -29,6 +36,13 @@
   const E = s => String(s == null ? '' : s)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const PH = () => `<span class="hm-ph">${t('Chưa cập nhật', 'Not yet updated')}</span>`;
+  // Số: bỏ ".0" thừa; tiếng Việt dùng dấu phẩy thập phân (12,5), tiếng Anh dùng dấu chấm (12.5)
+  const N = s => {
+    const x = String(s == null ? '' : s).replace(/(\d)\.0+(?!\d)/g, '$1');
+    return lang() === 'en' ? x : x.replace(/(\d)\.(\d)/g, '$1,$2');
+  };
+  // Tìm kiếm không phân biệt dấu: gõ "dau sot ca" hay "đậu sốt cà" đều ra
+  const K = s => String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
   const val = (vi, en) => {
     const v = lang() === 'en' ? (en || vi) : (vi || en);
     return v ? E(v) : PH();
@@ -54,8 +68,8 @@
     if (!m || !/google/.test(u)) return u ? [u] : [];
     const id = m[1];
     return [
-      `https://lh3.googleusercontent.com/d/${id}=w600`,
-      `https://drive.google.com/thumbnail?id=${id}&sz=w600`,
+      `https://lh3.googleusercontent.com/d/${id}=w400`,
+      `https://drive.google.com/thumbnail?id=${id}&sz=w400`,
       `https://drive.google.com/uc?export=view&id=${id}`
     ];
   }
@@ -99,8 +113,9 @@
   .hm-slot{display:flex;align-items:center;justify-content:center;border:1.5px dashed #cfd6de;background:#f7f9fb;color:#b8c1cc;}
   .hm-thumb{width:40px;height:40px;border-radius:8px;object-fit:contain;font-size:18px;background:#fff;}
   .hm-pimg{width:72px;height:72px;border-radius:10px;object-fit:contain;flex-shrink:0;font-size:30px;background:#fff;}
-  .hm-logo{width:36px;height:36px;border-radius:50%;object-fit:contain;flex-shrink:0;font-size:16px;background:#fff;}
-  .hm-logo-sm{width:22px;height:22px;border-radius:50%;object-fit:contain;flex-shrink:0;font-size:11px;background:#fff;}
+  .hm-logo{width:52px;height:42px;border-radius:4px;object-fit:contain;flex-shrink:0;font-size:16px;}
+  .hm-logo-sm{width:26px;height:22px;border-radius:4px;object-fit:contain;flex-shrink:0;font-size:11px;}
+  img.hm-logo,img.hm-logo-sm{filter:drop-shadow(0 0 1px #1B3A57) drop-shadow(0 0 1px #1B3A57);} /* logo chữ trắng vẫn nhìn thấy */
   .hm-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 12px;font-size:12px;color:var(--teal);}
   .hm-bar button{background:var(--teal);color:#fff;border:none;border-radius:8px;padding:5px 12px;font-size:12px;font-weight:700;cursor:pointer;}
   .hm-bar button:hover{background:var(--navy);}
@@ -167,11 +182,11 @@
       <th>${t('HSD', 'Shelf life')}</th><th>${t('Bao bì', 'Packaging')}</th><th>${t('Số tự công bố', 'Declaration no.')}</th></tr>`;
     const body = document.getElementById('skuBody');
     if (!M) { body.innerHTML = `<tr><td colspan="9" class="hm-empty">${emptyState()}</td></tr>`; return; }
-    const q = (document.getElementById('skuSearch').value || '').toLowerCase();
+    const q = K(document.getElementById('skuSearch').value);
     const f = typeof skuFilter !== 'undefined' ? skuFilter : 'all';
     const rows = M.products.filter(p => (f === 'all' || p.group === f) &&
-      (!q || [p.sku_id, p.brand, p.name_vi, p.name_en, p.category_vi, p.category_en, p.origin_vi, p.declaration_no]
-        .join(' ').toLowerCase().includes(q)));
+      (!q || K([p.sku_id, p.brand, p.name_vi, p.name_en, p.category_vi, p.category_en, p.origin_vi, p.declaration_no]
+        .join(' ')).includes(q)));
     if (!rows.length) { body.innerHTML = `<tr><td colspan="9" class="hm-empty">${t('Không tìm thấy sản phẩm.', 'No matching product.')}</td></tr>`; return; }
     body.innerHTML = rows.map((p, i) => `<tr>
       <td>${i + 1}</td>
@@ -191,7 +206,7 @@
     if (!p.ingredients.length) return PH();
     return p.ingredients.map(i => {
       const n = lang() === 'en' ? (i.en || i.vi) : (i.vi || i.en);
-      return E(n) + (i.pct ? ` (${E(i.pct)})` : '');
+      return E(n) + (i.pct ? ` (${E(N(i.pct))})` : '');
     }).join(', ');
   }
   function allergenHTML(p) {
@@ -210,7 +225,7 @@
     const unit = String(n.form).toUpperCase() === 'L' ? 'ml' : 'g';
     const basis = `${t('Trên', 'Per')} ${n.serving || 100}${unit}` +
       (String(n.basis).toLowerCase() === 'drained' ? ` ${t('(cái ráo nước)', '(drained)')}` : '');
-    const cell = (v, u, l) => `<div><b>${v ? E(v) + u : '—'}</b><small>${l}</small></div>`;
+    const cell = (v, u, l) => `<div><b>${v ? E(N(v)) + u : '—'}</b><small>${l}</small></div>`;
     return `<div class="hm-sub" style="margin-bottom:3px">${basis}${n.source ? ' · ' + E(n.source) : ''}</div>
       <div class="hm-nip">${cell(n.kcal, '', 'kcal')}${cell(n.protein, 'g', t('Đạm', 'Protein'))}${cell(n.fat, 'g', t('Béo', 'Fat'))}${cell(n.sodium, 'mg', t('Natri', 'Sodium'))}</div>`;
   }
@@ -238,15 +253,15 @@
     const grid = document.getElementById('ilGrid');
     const cnt = document.getElementById('ilCount');
     if (!M) { cnt.textContent = ''; grid.innerHTML = `<div class="il-no-result">${emptyState()}</div>`; return; }
-    const q = (document.getElementById('ilSearch').value || '').toLowerCase();
+    const q = K(document.getElementById('ilSearch').value);
     const f = typeof ilFilter !== 'undefined' ? ilFilter : 'all';
     const rows = M.products.filter(p => {
       if (f !== 'all' && p.group !== f) return false;
       if (!q) return true;
-      return [p.sku_id, p.brand, p.name_vi, p.name_en, p.usp_vi, p.usp_en,
+      return K([p.sku_id, p.brand, p.name_vi, p.name_en, p.usp_vi, p.usp_en,
         p.ingredients.map(i => i.vi + ' ' + i.en).join(' '),
         p.allergens.map(a => a.vi + ' ' + a.en).join(' '),
-        p.claims_vi.join(' '), p.claims_en.join(' ')].join(' ').toLowerCase().includes(q);
+        p.claims_vi.join(' '), p.claims_en.join(' ')].join(' ')).includes(q);
     });
     cnt.textContent = t('Đang hiển thị ', 'Showing ') + rows.length + t(' sản phẩm', ' products');
     if (!rows.length) { grid.innerHTML = `<div class="il-no-result">${t('Không tìm thấy sản phẩm phù hợp.', 'No matching product.')}</div>`; return; }
@@ -293,15 +308,16 @@
     }
     return '';
   }
+  // Số chứng nhận còn là số giữ chỗ (XXXX) → chưa hiện số và ngày hiệu lực
+  const real = c => !!c.cert_no && !/X{3,}/i.test(c.cert_no);
   function renderCerts() {
     const grid = document.querySelector('#m-brand .cert-grid');
-    if (!grid) return;
+    if (!grid || !M) return; // chưa có master: giữ thẻ có sẵn trong index.html
     const card = grid.closest('.card');
     const h2 = card.querySelector('h2');
     h2.innerHTML = `🏅 ${t('Chứng nhận', 'Certifications')}`;
     card.querySelectorAll(':scope > p').forEach(p => p.remove());
     grid.className = 'hm-certs cert-grid';
-    if (!M) { grid.innerHTML = `<div class="hm-empty">${emptyState()}</div>`; return; }
     if (!M.certs.length) {
       grid.innerHTML = `<div class="hm-cert">${imgSlot('', '🏅', 'hm-logo')}<div><strong>${PH()}</strong>
         <div class="sc">${t('Thêm chứng chỉ vào tab HUB_CERTS (show = Y)', 'Add certificates in the HUB_CERTS tab (show = Y)')}</div></div></div>`;
@@ -311,8 +327,8 @@
       ${imgSlot(c.logo_url, '🏅', 'hm-logo')}
       <div><strong>${val(c.name_vi, c.name_en)}</strong>
         <div class="sc">${c.issuer ? E(c.issuer) : PH()}</div>
-        <div class="no">${c.cert_no ? E(c.cert_no) : ''}</div>
-        <div class="vd">${c.valid_to ? '✅ ' + t('Hiệu lực đến ', 'Valid until ') + E(c.valid_to) : ''}</div>
+        <div class="no">${real(c) ? E(c.cert_no) : ''}</div>
+        <div class="vd">${real(c) && c.valid_to ? '✅ ' + t('Hiệu lực đến ', 'Valid until ') + E(c.valid_to) : ''}</div>
         <div class="sc">${scopeText(c)}</div>
       </div></div>`).join('');
   }
@@ -326,7 +342,31 @@
     setTimeout(() => { el.textContent = M.count; }, 1600); // sau khi animation cũ chạy xong
   }
 
-  function renderAll() { renderSKU(); renderIL(); renderCerts(); renderStat(); }
+  /* ───────── ẢNH Ở TRANG SẢN PHẨM CHỦ LỰC ───────── */
+  // <div class="prod-img-card" data-sku="SKU-001"><div class="pi-ph">🫘</div>…</div>
+  // Có ảnh trong master → phủ ảnh lên biểu tượng; ảnh lỗi → vẫn còn biểu tượng.
+  function fillProdImgs() {
+    if (!M) return;
+    document.querySelectorAll('.prod-img-card[data-sku] .pi-ph').forEach(box => {
+      const p = M.products.find(x => x.sku_id === box.closest('.prod-img-card').dataset.sku);
+      const url = p ? String(p.image_url || '') : '';
+      if (!url || box.dataset.url === url) return;
+      box.dataset.url = url;
+      const src = imgSources(url);
+      const old = box.querySelector('img');
+      if (old) old.remove();
+      const im = document.createElement('img');
+      im.alt = '';
+      im.loading = 'lazy';
+      im.referrerPolicy = 'no-referrer';
+      im.onload = () => im.classList.add('on');
+      im.onerror = () => { src.shift(); if (src.length) im.src = src[0]; else im.remove(); };
+      im.src = src[0];
+      box.appendChild(im);
+    });
+  }
+
+  function renderAll() { renderSKU(); renderIL(); renderCerts(); renderStat(); fillProdImgs(); }
 
   /* ───────── load ───────── */
   async function load(force) {
