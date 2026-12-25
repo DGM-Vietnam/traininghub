@@ -3,10 +3,18 @@
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
+<meta name="robots" content="noindex,nofollow"/>
 <title>Ayam Brand™ – Sales Training Hub | DGM</title>
 <!--
-  DGM SALES TRAINING HUB – v3.7 (25/12/2026)
-  Thay đổi so với v3.6:
+  DGM SALES TRAINING HUB – v4.0 (25/12/2026)
+  Thay đổi so với v3.7:
+  1. Vào hub bằng tên và mật khẩu đã tạo ở Field Report (đi cùng hub-app.js).
+  2. Thêm nhóm "Dữ liệu 2026": danh mục và giá, điểm bán theo vùng, hồ sơ công bố. Số liệu lấy từ máy chủ sau khi đăng nhập, không ghi trong file này.
+  3. Đầu trang nhắc bài test đang mở, bấm Làm bài là vào, không cần nhập mã.
+  4. Manager đăng nhập xong là tới chỗ tạo bài test tháng.
+  5. Sửa số cũ: số điểm bán, tỷ lệ cá và dầu của cá trích dầu ô-liu, thời gian dùng sau khi mở lon.
+
+  v3.7 (25/12/2026), thay đổi so với v3.6:
   1. Thêm trang "Sổ tay đọc thêm" trong nhóm "Viết & Giao tiếp": 9 phần để đọc kỹ, 15 câu tự ôn, nguồn tham khảo.
   2. Sửa 3 ví dụ: "tết Nguyên đán" và "Thành phố Hồ Chí Minh" viết theo Nghị định 30/2020; đổi ví dụ tên tỉnh, vì Đồng Nai đã là thành phố.
   3. Trang "10 quy tắc vàng" có nút mở sổ tay.
@@ -18,7 +26,17 @@
   4. Cập nhật thông tin sản phẩm theo nhãn và theo quy định hiện hành về nhãn hàng, quảng cáo.
   5. FAQ gọn hơn; ảnh sản phẩm lấy từ master (đi kèm hub-master.js v1.1).
 -->
+<script>
+// Chưa đăng nhập thì khóa giao diện, chỉ hiện màn hình đăng nhập (hub-app.js mở khóa)
+(function(){var ok=false;try{var v=JSON.parse(localStorage.getItem('thub_ve'));ok=!!(v&&v.tk&&v.me&&v.exp>Date.now());}catch(e){}if(!ok)document.documentElement.className+=' khoa';})();
+</script>
 <style>
+#hubGate{display:none;}
+html.khoa,html.khoa body{background:#0b0b0c!important;}
+html.khoa #hubGate{display:block;}
+html.khoa body>*:not(#hubGate){display:none!important;}
+.hg0{color:#d6d6da;font:16px/1.6 "Segoe UI",Arial,sans-serif;text-align:center;padding:70px 20px;}
+.hg0 button{background:#C8102E;color:#fff;border:0;border-radius:10px;font:700 16px "Segoe UI",Arial,sans-serif;padding:13px 26px;margin-top:14px;cursor:pointer;}
 :root{
   --red:#C8102E;--yellow:#FFE140;--yellow2:#FFBC18;
   --teal:#2F7898;--green:#0E7544;--brown:#5C4033;
@@ -1059,6 +1077,11 @@ table.sku tr:hover td{background:#fff8e1;}
 </style>
 </head>
 <body>
+<!-- ══ MÀN HÌNH ĐĂNG NHẬP: hub-app.js vẽ vào đây ══ -->
+<div id="hubGate"><div class="hg0">Đang mở màn hình đăng nhập…</div></div>
+<script>
+setTimeout(function(){ if(!window.DGMHub) document.getElementById('hubGate').innerHTML='<div class="hg0">Không tải được màn hình đăng nhập.<br>Kiểm tra mạng rồi tải lại trang.<br><button onclick="location.reload()">Tải lại</button></div>'; },15000);
+</script>
 
 
 
@@ -1070,12 +1093,11 @@ table.sku tr:hover td{background:#fff8e1;}
 <!-- ══ TOP BAR ══ -->
 <div class="topbar">
   <div class="brand">
-    <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/a/a9/Ayam_Brand_logo.svg/200px-Ayam_Brand_logo.svg.png"
-         onerror="this.style.display='none'" alt="Ayam Brand"/>
+    <img src="img/logo-ayam.png" onerror="this.style.display='none'" alt="Ayam Brand"/>
     <h1>Sales Training Hub <span>Denis G.M. Company Limited · Internal Use Only</span></h1>
   </div>
   <div class="topbar-right">
-    <span class="v-badge">v3.7</span>
+    <span class="v-badge">v4.0</span>
     <div class="lang-toggle">
       <button id="btn-vi" class="active" onclick="setLang('vi')">VI</button>
       <button id="btn-en" onclick="setLang('en')">EN</button>
@@ -1087,12 +1109,13 @@ table.sku tr:hover td{background:#fff8e1;}
 <div class="nav-wrap">
   <div class="nav-tabs" id="mainNav">
     <button class="active" onclick="showGroup('g-brand',this)">🏢 <span class="vi-only">Thương hiệu</span><span class="en-only hide">Brand</span></button>
+    <button onclick="showGroup('g-data',this)">🗂️ <span class="vi-only">Dữ liệu 2026</span><span class="en-only hide">2026 Data</span><span class="badge-new">⭐</span></button>
     <button onclick="showGroup('g-product',this)">📦 <span class="vi-only">Sản phẩm</span><span class="en-only hide">Products</span></button>
-    <button onclick="showGroup('g-coconut',this)">🥥 <span class="vi-only">Nước Cốt Dừa 65ml</span><span class="en-only hide">Coconut 65ml</span><span class="badge-new">⭐</span></button>
+    <button onclick="showGroup('g-coconut',this)">🥥 <span class="vi-only">Nước Cốt Dừa 65ml</span><span class="en-only hide">Coconut 65ml</span></button>
     <button onclick="showGroup('g-skills',this)">🎯 <span class="vi-only">Kỹ năng & Đối đáp</span><span class="en-only hide">Skills & Q&A</span></button>
     <button onclick="showGroup('g-rules',this)">📋 <span class="vi-only">Quy định</span><span class="en-only hide">Rules</span><span class="badge-new">⭐</span></button>
     <button onclick="showGroup('g-write',this)">✍️ <span class="vi-only">Viết & Giao tiếp</span><span class="en-only hide">Writing & Email</span><span class="badge-new">⭐</span></button>
-    <button onclick="showGroup('g-dash',this)">📊 <span class="vi-only">Dashboard Cảm quan</span><span class="en-only hide">Sensory Dashboard</span><span class="badge-new">⭐</span></button>
+    <button onclick="showGroup('g-dash',this)">📊 <span class="vi-only">Dashboard Cảm quan</span><span class="en-only hide">Sensory Dashboard</span></button>
 
   </div>
 </div>
@@ -1101,6 +1124,11 @@ table.sku tr:hover td{background:#fff8e1;}
   <div class="subnav" id="sub-g-brand">
     <button class="active" onclick="subShow('m-brand',this)">🏢 <span class="vi-only">Tổng quan thương hiệu</span><span class="en-only hide">Brand Overview</span></button>
     <button onclick="subShow('m-retort',this)">🔬 <span class="vi-only">Công nghệ Retort</span><span class="en-only hide">Retort Tech</span></button>
+  </div>
+  <div class="subnav hide" id="sub-g-data">
+    <button class="active" onclick="subShow('m-d-price',this)">🏷️ <span class="vi-only">Danh mục & giá</span><span class="en-only hide">Products & Prices</span></button>
+    <button onclick="subShow('m-d-store',this)">📍 <span class="vi-only">Điểm bán theo vùng</span><span class="en-only hide">Outlets by Region</span></button>
+    <button onclick="subShow('m-d-hscb',this)">📑 <span class="vi-only">Hồ sơ công bố</span><span class="en-only hide">Declarations</span></button>
   </div>
   <div class="subnav hide" id="sub-g-product">
     <button class="active" onclick="subShow('m-products',this)">💪 <span class="vi-only">Sản phẩm & Win Points</span><span class="en-only hide">Products & Win Points</span></button>
@@ -1167,23 +1195,17 @@ table.sku tr:hover td{background:#fff8e1;}
   </div>
 
   <div class="stat-row" id="statRow">
-    <div class="stat-box"><div class="num" data-target="1694">0</div><div class="lbl vi-only">Điểm bán toàn quốc (2025)</div><div class="lbl en-only hide">Outlets Nationwide (2025)</div></div>
-    <div class="stat-box"><div class="num" data-target="30">0</div><div class="lbl vi-only">SKU tại Việt Nam</div><div class="lbl en-only hide">SKUs in Vietnam</div></div>
+    <div class="stat-box"><div class="num" data-hub="net" data-target="1800" data-suffix="+">0</div><div class="lbl vi-only">Điểm bán toàn quốc (12/2026)</div><div class="lbl en-only hide">Outlets Nationwide (12/2026)</div></div>
+    <div class="stat-box"><div class="num" data-hm="sku" data-target="27">0</div><div class="lbl vi-only">Sản phẩm đang bán tại Việt Nam</div><div class="lbl en-only hide">Products on Sale in Vietnam</div></div>
     <div class="stat-box"><div class="num" data-target="130" data-suffix="+">0</div><div class="lbl vi-only">Năm di sản</div><div class="lbl en-only hide">Years of Heritage</div></div>
     <div class="stat-box"><div class="num" data-target="40" data-suffix="+">0</div><div class="lbl vi-only">Quốc gia có mặt</div><div class="lbl en-only hide">Countries</div></div>
     <div class="stat-box"><div class="num" data-target="35000" data-suffix=" m²">0</div><div class="lbl vi-only">Diện tích nhà máy VN</div><div class="lbl en-only hide">VN Factory Area</div></div>
   </div>
 
   <div class="card">
-    <h2>📊 <span class="vi-only">Phủ hàng theo kênh – Storelist 2025</span><span class="en-only hide">Channel Coverage – Storelist 2025</span></h2>
-    <div class="stat-row">
-      <div class="stat-box" style="border-top-color:var(--red)"><div class="num" style="font-size:24px">660</div><div class="lbl">GT Central</div></div>
-      <div class="stat-box" style="border-top-color:var(--teal)"><div class="num" style="font-size:24px">546</div><div class="lbl">GT South</div></div>
-      <div class="stat-box" style="border-top-color:var(--yellow2)"><div class="num" style="font-size:24px">139</div><div class="lbl">GT North</div></div>
-      <div class="stat-box" style="border-top-color:var(--green)"><div class="num" style="font-size:24px">385</div><div class="lbl">MT Stores</div></div>
-      <div class="stat-box" style="border-top-color:var(--purple)"><div class="num" style="font-size:24px">65</div><div class="lbl">CVS / Sub-dist</div></div>
-    </div>
-    <p style="font-size:12px;color:#999;margin-top:-6px">* <span class="vi-only">Top tỉnh: HCM (801), Đà Nẵng (430), Huế (215), Hà Nội (148+)</span><span class="en-only hide">Top cities: HCM (801), Da Nang (430), Hue (215), Hanoi (148+)</span></p>
+    <h2>📊 <span class="vi-only">Điểm bán theo vùng</span><span class="en-only hide">Outlets by Region</span></h2>
+    <div class="stat-row" id="hubNet" style="margin-bottom:12px"><span style="font-size:13px;color:#777"><span class="vi-only">Đang tải số mới nhất…</span><span class="en-only hide">Loading…</span></span></div>
+    <button type="button" class="hub-b nhe" onclick="dataPage('m-d-store')"><span class="vi-only">Xem theo tỉnh, chợ, chuỗi</span><span class="en-only hide">See by province, market, chain</span></button>
   </div>
 
   <div class="grid2">
@@ -1297,7 +1319,7 @@ table.sku tr:hover td{background:#fff8e1;}
           </div>
         </div>
         <div class="faq-item" style="margin-top:16px;padding-top:0;border:none">
-          <div class="note">💬 <strong class="vi-only">Script bán hàng:</strong><strong class="en-only hide">Sales script:</strong> <em class="vi-only">"Lon Ayam Brand được hàn kín rồi tiệt trùng bằng nhiệt nên không cần thêm chất bảo quản. Anh/chị xem giúp em phần thành phần trên nhãn ạ. Mở lon rồi thì mình chuyển sang hộp sạch có nắp, để tủ lạnh và dùng trong vài ngày như nhãn ghi."</em><em class="en-only hide">"Ayam Brand cans are sealed and then sterilized by heat, so no preservatives need to be added. Please check the ingredient list on the label. Once opened, move the food to a clean covered container, refrigerate and use within a few days as the label says."</em></div>
+          <div class="note">💬 <strong class="vi-only">Script bán hàng:</strong><strong class="en-only hide">Sales script:</strong> <em class="vi-only">"Lon Ayam Brand được hàn kín rồi tiệt trùng bằng nhiệt nên không cần thêm chất bảo quản. Anh/chị xem giúp em phần thành phần trên nhãn ạ. Mở lon rồi thì mình chuyển sang hộp sạch có nắp, để tủ lạnh và dùng sớm: cá ngừ trong 2 ngày, nước cốt dừa trong 3 ngày theo nhãn."</em><em class="en-only hide">"Ayam Brand cans are sealed and then sterilized by heat, so no preservatives need to be added. Please check the ingredient list on the label. Once opened, move the food to a clean covered container, refrigerate and use soon: tuna within 2 days, coconut milk within 3 days, as the labels say."</em></div>
         </div>
       </div>
     </div>
@@ -1478,6 +1500,14 @@ table.sku tr:hover td{background:#fff8e1;}
 </div>
 
 <!-- ══════════════════════════════════════════
+     DỮ LIỆU 2026: hub-app.js vẽ nội dung sau khi đăng nhập.
+     Không ghi giá, điểm bán hay hồ sơ vào file này vì trang GitHub ai cũng xem được.
+══════════════════════════════════════════ -->
+<div id="m-d-price" class="module"></div>
+<div id="m-d-store" class="module"></div>
+<div id="m-d-hscb" class="module"></div>
+
+<!-- ══════════════════════════════════════════
      MODULE 3 – PRODUCTS & WIN POINTS
 ══════════════════════════════════════════ -->
 <div id="m-products" class="module">
@@ -1614,11 +1644,11 @@ table.sku tr:hover td{background:#fff8e1;}
 
 
       <div class="win-grid">
-        <div class="win-card" style="border-left-color:#01579B"><div class="wc-num">01</div><div class="wc-title">🐟 Cá ngừ 65-78% tùy loại</div><div class="wc-body vi-only">Tỷ lệ cá ghi ngay trên nhãn: đa số loại 73%, cá ngừ khúc dầu ô-liu 78%, cá ngừ ớt 65%. Mời khách đọc nhãn từng loại để tự so sánh.</div><div class="wc-body en-only hide">The fish percentage is printed on the label: most variants 73%, chunks in olive oil 78%, chilli tuna 65%. Let customers read and compare labels themselves.</div></div>
-        <div class="win-card" style="border-left-color:#01579B"><div class="wc-num">02</div><div class="wc-title">🫒 Dầu ô-liu nguyên chất (extra virgin)</div><div class="wc-body vi-only">Cá trích 120g ngâm dầu ô-liu nguyên chất, dầu chiếm 28,5-30% theo nhãn. Hợp với salad, bánh mì và mì Ý.</div><div class="wc-body en-only hide">Sardines 120g in extra virgin olive oil, 28.5-30% oil per the label. Great with salads, bread and pasta.</div></div>
+        <div class="win-card" style="border-left-color:#01579B"><div class="wc-num">01</div><div class="wc-title">🐟 Cá ngừ 65-78% tùy loại</div><div class="wc-body vi-only">Tỷ lệ cá ghi ngay trên nhãn: đa số loại 73%, cá ngừ khúc dầu ô-liu 78%, cá ngừ ớt 65%. Cá ngừ cà chua ớt có nhiều sốt nên cá 43%. Mời khách đọc nhãn từng loại để tự so sánh.</div><div class="wc-body en-only hide">The fish percentage is printed on the label: most variants 73%, chunks in olive oil 78%, chilli tuna 65%. Tomato chilli tuna has more sauce, so 43% fish. Let customers read and compare labels themselves.</div></div>
+        <div class="win-card" style="border-left-color:#01579B"><div class="wc-num">02</div><div class="wc-title">🫒 Dầu ô-liu nguyên chất (extra virgin)</div><div class="wc-body vi-only">Cá trích 120g ngâm dầu ô-liu nguyên chất. Theo hồ sơ từ 07/2026: cá 60%, dầu 21% (loại có ớt: dầu 19%, ớt 2%). Lon sản xuất trước đó ghi tỷ lệ khác, đọc đúng số in trên lon. Hợp với salad, bánh mì và mì Ý.</div><div class="wc-body en-only hide">Sardines 120g in extra virgin olive oil. Per the July 2026 declaration: 60% fish, 21% oil (chilli version: 19% oil, 2% chilli). Older cans show different figures, so quote the number printed on the can. Great with salads, bread and pasta.</div></div>
         <div class="win-card" style="border-left-color:#01579B"><div class="wc-num">03</div><div class="wc-title">🐬 Dolphin Friendly, không thêm bột ngọt</div><div class="wc-body vi-only">Nhãn cá ngừ có logo Dolphin Friendly và dòng "No preservatives, no added MSG". Chỉ nói về sản phẩm của mình, không nói đối thủ thiếu gì khi chưa có tài liệu.</div><div class="wc-body en-only hide">Tuna labels carry the Dolphin Friendly logo and "No preservatives, no added MSG". Talk about our product only; never say what competitors lack without documents.</div></div>
         <div class="win-card" style="border-left-color:#01579B"><div class="wc-num">04</div><div class="wc-title">🌊 Cá vùng biển lạnh, giàu Omega-3</div><div class="wc-body vi-only">Omega-3 ghi trên nhãn, tính trong 100 g: cá trích 1.800-3.700 mg, cá thu 2.477 mg. Đọc đúng số của loại đang giới thiệu.</div><div class="wc-body en-only hide">Omega-3 on the label, per 100 g: sardines 1,800-3,700 mg, mackerel 2,477 mg. Quote the figure of the exact product you are presenting.</div></div>
-        <div class="win-card" style="border-left-color:#01579B"><div class="wc-num">05</div><div class="wc-title">📦 7 loại cá ngừ, 4 loại cá trích, 2 cỡ cá thu</div><div class="wc-body vi-only">Cá ngừ: khúc hoặc xé, ngâm nước, dầu hướng dương, dầu ô-liu, ớt. Cá trích: sốt cà 120g và 155g, dầu ô-liu, dầu ô-liu ớt. Cá thu sốt cà: 155g và 230g.</div><div class="wc-body en-only hide">Tuna: chunks or flakes in water, sunflower oil, olive oil, chilli. Sardines: tomato 120g and 155g, olive oil, olive oil with chilli. Mackerel in tomato: 155g and 230g.</div></div>
+        <div class="win-card" style="border-left-color:#01579B"><div class="wc-num">05</div><div class="wc-title">📦 8 loại cá ngừ, 4 loại cá trích, 2 cỡ cá thu</div><div class="wc-body vi-only">Cá ngừ: khúc hoặc xé, ngâm nước, dầu ô-liu, dầu hướng dương, ớt, cà chua ớt. Cá trích: sốt cà 120g và 155g, dầu ô-liu, dầu ô-liu ớt. Cá thu sốt cà: 155g và 230g. Loại nào sẽ ngưng: xem Dữ liệu 2026.</div><div class="wc-body en-only hide">Tuna: chunks or flakes in water, olive oil, sunflower oil, chilli, tomato chilli. Sardines: tomato 120g and 155g, olive oil, olive oil with chilli. Mackerel in tomato: 155g and 230g.</div></div>
 
 
 
@@ -1640,7 +1670,7 @@ table.sku tr:hover td{background:#fff8e1;}
           <div class="nutr-bar-row"><div class="nutr-label vi-only">Omega-3 (cá trích)</div><div class="nutr-label en-only hide">Omega-3 (sardines)</div><div class="nutr-bar-wrap"><div class="nutr-bar" data-w="92" style="background:#01579B"></div></div><div class="nutr-val"><span class="vi-only">1.800-3.700 mg</span><span class="en-only hide">1,800-3,700 mg</span></div></div>
           <div class="nutr-bar-row"><div class="nutr-label vi-only">Omega-3 (cá thu)</div><div class="nutr-label en-only hide">Omega-3 (mackerel)</div><div class="nutr-bar-wrap"><div class="nutr-bar" data-w="62" style="background:#0288D1"></div></div><div class="nutr-val"><span class="vi-only">2.477 mg</span><span class="en-only hide">2,477 mg</span></div></div>
           <div class="nutr-bar-row"><div class="nutr-label vi-only">Omega-3 (cá ngừ)</div><div class="nutr-label en-only hide">Omega-3 (tuna)</div><div class="nutr-bar-wrap"><div class="nutr-bar" data-w="15" style="background:var(--teal)"></div></div><div class="nutr-val"><span class="vi-only">120-610 mg</span><span class="en-only hide">120-610 mg</span></div></div>
-          <div class="nutr-bar-row"><div class="nutr-label vi-only">Đạm (cá ngừ)</div><div class="nutr-label en-only hide">Protein (tuna)</div><div class="nutr-bar-wrap"><div class="nutr-bar" data-w="84" style="background:var(--navy)"></div></div><div class="nutr-val"><span class="vi-only">13,9-25,3 g</span><span class="en-only hide">13.9-25.3 g</span></div></div>
+          <div class="nutr-bar-row"><div class="nutr-label vi-only">Đạm (cá ngừ)</div><div class="nutr-label en-only hide">Protein (tuna)</div><div class="nutr-bar-wrap"><div class="nutr-bar" data-w="84" style="background:var(--navy)"></div></div><div class="nutr-val"><span class="vi-only">11,7-25,3 g</span><span class="en-only hide">11.7-25.3 g</span></div></div>
           <div class="nutr-bar-row"><div class="nutr-label vi-only">Canxi (cá trích)</div><div class="nutr-label en-only hide">Calcium (sardines)</div><div class="nutr-bar-wrap"><div class="nutr-bar" data-w="50" style="background:var(--green)"></div></div><div class="nutr-val"><span class="vi-only">212-332 mg</span><span class="en-only hide">212-332 mg</span></div></div>
           <div class="note vi-only">🐟 Mỗi loại có số riêng nên luôn đọc nhãn của loại đang bán. Loại ngâm dầu, ngâm nước tính trên phần cái đã ráo. Không nói cá giúp chữa hoặc ngừa bệnh.</div>
           <div class="note en-only hide">🐟 Figures differ by product, so always read the label of the one you are selling. Products in oil or water are measured on the drained fish. Never say fish treats or prevents disease.</div>
@@ -1946,8 +1976,8 @@ table.sku tr:hover td{background:#fff8e1;}
   <div class="objection">
     <div class="q vi-only">❝ Giá cao quá, khách tôi không mua đâu ❞</div>
     <div class="q en-only hide">❝ The price is too high, my customers won't buy it ❞</div>
-    <div class="a vi-only"><span class="tag-ack">Xác nhận:</span> "Dạ em hiểu, giá Ayam Brand nhỉnh hơn nhãn nội địa."<br/><span class="tag-exp">Giải thích:</span> "Ayam Brand có mặt tại <strong>1.694 điểm bán</strong> trên toàn quốc (số liệu 2025) nên khách đã quen tìm mua. Đậu nhập từ Mỹ, đóng lon tại nhà máy đạt FSSC 22000, giá đi cùng chất lượng ạ."<br/><span class="tag-pro">Đề xuất:</span> "Anh/chị thử nhập 1 thùng Đậu Sốt Cà 230g cho khách quen trước. Em hỗ trợ trưng bày."</div>
-    <div class="a en-only hide"><span class="tag-ack">Acknowledge:</span> "I understand — Ayam Brand is priced higher than local brands."<br/><span class="tag-exp">Explain:</span> "But Ayam Brand is in <strong>1,694 outlets</strong> nationwide (2025 figure), so customers already look for it. Ingredients from the USA, canned in an FSSC 22000-certified factory — the price reflects real quality."<br/><span class="tag-pro">Propose:</span> "Try 1 carton of Baked Beans 230g — entry-level for customers to try. I'll help with shelf display."</div>
+    <div class="a vi-only"><span class="tag-ack">Xác nhận:</span> "Dạ em hiểu, giá Ayam Brand nhỉnh hơn nhãn nội địa."<br/><span class="tag-exp">Giải thích:</span> "Ayam Brand có mặt tại <strong>hơn 1.800 điểm bán</strong> trên toàn quốc nên khách đã quen tìm mua. Đậu nhập từ Mỹ, đóng lon tại nhà máy đạt FSSC 22000, giá đi cùng chất lượng ạ."<br/><span class="tag-pro">Đề xuất:</span> "Anh/chị thử nhập 1 thùng Đậu Sốt Cà 230g cho khách quen trước. Em hỗ trợ trưng bày."</div>
+    <div class="a en-only hide"><span class="tag-ack">Acknowledge:</span> "I understand — Ayam Brand is priced higher than local brands."<br/><span class="tag-exp">Explain:</span> "But Ayam Brand is in <strong>more than 1,800 outlets</strong> nationwide, so customers already look for it. Ingredients from the USA, canned in an FSSC 22000-certified factory — the price reflects real quality."<br/><span class="tag-pro">Propose:</span> "Try 1 carton of Baked Beans 230g — entry-level for customers to try. I'll help with shelf display."</div>
     <div class="tip vi-only">💡 <strong>Mẹo:</strong> "Khách anh/chị hay mua tầm 20.000-30.000 đồng? Đậu Sốt Cà 230g của em ở đúng tầm đó, anh/chị thử để xem khách phản hồi."</div>
     <div class="tip en-only hide">💡 <strong>Tip:</strong> "What price range do your customers usually buy? Our Baked Beans 230g fits right in — try it and see the response."</div>
 
@@ -2121,8 +2151,8 @@ table.sku tr:hover td{background:#fff8e1;}
         <div class="s-num">04</div>
         <div class="s-title vi-only">💡 Trình bày giải pháp & Chứng minh giá trị</div>
         <div class="s-title en-only hide">💡 Solution Presentation & Value Proof</div>
-        <div class="s-body vi-only">Tập trung vào <strong>LỢI ÍCH</strong> — không chỉ đặc tính. Dùng số liệu: <em>"73% cá ngừ, ghi ngay trên nhãn"</em>. Dùng bằng chứng: <em>"Có mặt tại 1.694 điểm bán trên toàn quốc (số liệu 2025), trong đó có Mega Market, Lotte, GO!"</em>. Để khách cầm sản phẩm trực tiếp.</div>
-        <div class="s-body en-only hide">Focus on <strong>BENEFITS</strong> — not just features. Use numbers: <em>"73% tuna, printed on the label"</em>. Use proof: <em>"In 1,694 outlets nationwide (2025 figure), including Mega Market, Lotte, GO!"</em>. Let customers hold the product.</div>
+        <div class="s-body vi-only">Tập trung vào <strong>LỢI ÍCH</strong> — không chỉ đặc tính. Dùng số liệu: <em>"73% cá ngừ, ghi ngay trên nhãn"</em>. Dùng bằng chứng: <em>"Có mặt tại hơn 1.800 điểm bán trên toàn quốc, trong đó có Mega Market, Lotte, GO!"</em>. Để khách cầm sản phẩm trực tiếp.</div>
+        <div class="s-body en-only hide">Focus on <strong>BENEFITS</strong> — not just features. Use numbers: <em>"73% tuna, printed on the label"</em>. Use proof: <em>"In more than 1,800 outlets nationwide, including Mega Market, Lotte, GO!"</em>. Let customers hold the product.</div>
         <div class="s-tip vi-only">💡 "Anh/chị đọc giúp em dòng thành phần trên nhãn ạ: không thêm bột ngọt, không chất bảo quản."</div>
         <div class="s-tip en-only hide">💡 "Please read the ingredient line on the label: no added MSG, no preservatives."</div>
       </div>
@@ -2998,8 +3028,8 @@ table.sku tr:hover td{background:#fff8e1;}
         <tr><td><span class="vi-only">Puree cà chua, nước cốt dừa 65ml</span><span class="en-only hide">Tomato puree, 65ml coconut milk</span></td><td>18 <span class="vi-only">tháng</span><span class="en-only hide">months</span></td></tr>
       </tbody>
     </table>
-    <div class="rg-note blue vi-only">Mở lon rồi thì chuyển sang hộp sạch có nắp, để tủ lạnh và dùng trong vài ngày theo nhãn. Nước cốt dừa 65ml: dùng hết trong một lần.</div>
-    <div class="rg-note blue en-only hide">Once opened, move to a clean covered container, refrigerate and use within a few days as the label says. 65ml coconut milk: use it all at once.</div>
+    <div class="rg-note blue vi-only">Mở lon rồi thì chuyển sang hộp sạch có nắp, để tủ lạnh và dùng sớm: cá ngừ trong 2 ngày, nước cốt dừa trong 3 ngày theo nhãn. Nước cốt dừa 65ml: nên dùng hết trong một lần.</div>
+    <div class="rg-note blue en-only hide">Once opened, move to a clean covered container, refrigerate and use soon: tuna within 2 days, coconut milk within 3 days, as the labels say. 65ml coconut milk: best used all at once.</div>
   </div>
 </div>
 
@@ -3896,13 +3926,14 @@ function setLang(l){
   refreshCounters();if(typeof renderIL==='function')renderIL();
   if(typeof renderCP==='function')renderCP();if(typeof renderFAQ==='function'&&allFAQItems.length){activeCat='all';buildFAQCategories(allFAQItems);renderFAQ(allFAQItems);}
   if(typeof renderTasting==='function' && tdLoaded){buildCatFilter();renderTasting();}
+  if(window.DGMHub) DGMHub.lang();
 }
 
 // ─────────────────────────────────────────────
 // MODULE SWITCH
 // ─────────────────────────────────────────────
 // first module of each group
-const GROUP_FIRST={'g-brand':'m-brand','g-product':'m-products','g-coconut':'m-coconut','g-skills':'m-sales','g-rules':'m-rule-sampling','g-write':'m-wr-golden','g-dash':'m-dash'};
+const GROUP_FIRST={'g-brand':'m-brand','g-data':'m-d-price','g-product':'m-products','g-coconut':'m-coconut','g-skills':'m-sales','g-rules':'m-rule-sampling','g-write':'m-wr-golden','g-dash':'m-dash'};
 
 function activateModule(id){
   document.querySelectorAll('.module').forEach(m=>m.classList.remove('active'));
@@ -3912,12 +3943,18 @@ function activateModule(id){
   if(id==='m-products'&&typeof animateBars==='function') animateBars();
   if(id==='m-wr-read'&&typeof rdInit==='function') rdInit();
   if(id==='m-dash'){ if(typeof initTdQr==='function') initTdQr(); if(!tdLoaded && typeof loadTasting==='function') loadTasting(); }
+  if(window.DGMHub) DGMHub.page(id); // trang "Dữ liệu 2026" và dòng nhắc bài test
+}
+// Mở một trang trong nhóm Dữ liệu 2026 từ nơi khác
+function dataPage(id){
+  showGroup('g-data',document.querySelector('#mainNav button[onclick*="g-data"]'));
+  const b=document.querySelector('#sub-g-data button[onclick*="'+id+'"]'); if(b) subShow(id,b);
 }
 
 // click a top-level group
 function showGroup(gid,btn){
   document.querySelectorAll('.nav-tabs button').forEach(b=>b.classList.remove('active'));
-  if(btn) btn.classList.add('active');
+  if(btn){ btn.classList.add('active'); const w=btn.closest('.nav-wrap'); if(w) w.scrollLeft=btn.offsetLeft-40; } // điện thoại: kéo thanh menu tới nút vừa chọn
   // toggle sub-nav rows
   document.querySelectorAll('.subnav').forEach(s=>s.classList.add('hide'));
   const sub=document.getElementById('sub-'+gid);
@@ -4045,7 +4082,7 @@ window.addEventListener('load',fixSticky);
 // ─────────────────────────────────────────────
 // COUNTER ANIMATION
 // ─────────────────────────────────────────────
-// Số hiển thị theo ngôn ngữ: tiếng Việt 1.694, tiếng Anh 1,694
+// Số hiển thị theo ngôn ngữ: tiếng Việt 1.800, tiếng Anh 1,800
 function fmtNum(n){ return Number(n).toLocaleString(currentLang==='en'?'en-US':'vi-VN'); }
 function refreshCounters(){
   document.querySelectorAll('.num[data-target][data-done="1"]').forEach(el=>{ el.textContent=fmtNum(el.dataset.target)+(el.dataset.suffix||''); });
@@ -4375,7 +4412,7 @@ const STATIC_FAQ=[
    a_vi:`<div class="nip-diagram">
 <div class="nip-row"><span class="nip-key">Khẩu phần</span><span>Lượng ăn một lần do nhà sản xuất ghi.<br><div class="nip-tip">Muốn so sánh hai sản phẩm thì luôn dùng cột 100 g (hoặc 100 ml).</div></span></div>
 <div class="nip-row"><span class="nip-key">Năng lượng</span><span>Tính bằng kcal hoặc kJ (1 kcal bằng khoảng 4,2 kJ). Mức tham khảo cho người lớn: 2.000 kcal/ngày.</span></div>
-<div class="nip-row"><span class="nip-key">Chất đạm</span><span>Cá ngừ Ayam Brand: 13,9-25,3 g trong 100 g, tùy loại.</span></div>
+<div class="nip-row"><span class="nip-key">Chất đạm</span><span>Cá ngừ Ayam Brand: 11,7-25,3 g trong 100 g, tùy loại.</span></div>
 <div class="nip-row"><span class="nip-key">Carbohydrat</span><span>Gồm tinh bột và đường. Sản phẩm có thêm đường phải ghi cả đường tổng số.</span></div>
 <div class="nip-row"><span class="nip-key">Chất béo</span><span>Gồm chất béo bão hòa và không bão hòa.</span></div>
 <div class="nip-row"><span class="nip-key">Natri</span><span>Có nhiều trong muối. WHO khuyến nghị người lớn dùng dưới 2.000 mg/ngày. Đậu lon: chắt nước và rửa qua để giảm bớt natri.</span></div>
@@ -4385,7 +4422,7 @@ const STATIC_FAQ=[
    a_en:`<div class="nip-diagram">
 <div class="nip-row"><span class="nip-key">Serving</span><span>The amount eaten at one time, set by the producer.<br><div class="nip-tip">To compare two products, always use the 100 g (or 100 ml) column.</div></span></div>
 <div class="nip-row"><span class="nip-key">Energy</span><span>In kcal or kJ (1 kcal is about 4.2 kJ). Adult reference: 2,000 kcal/day.</span></div>
-<div class="nip-row"><span class="nip-key">Protein</span><span>Ayam Brand tuna: 13.9-25.3 g per 100 g, depending on the product.</span></div>
+<div class="nip-row"><span class="nip-key">Protein</span><span>Ayam Brand tuna: 11.7-25.3 g per 100 g, depending on the product.</span></div>
 <div class="nip-row"><span class="nip-key">Carbohydrate</span><span>Starch and sugar. Products with added sugar must also show total sugar.</span></div>
 <div class="nip-row"><span class="nip-key">Fat</span><span>Includes saturated and unsaturated fat.</span></div>
 <div class="nip-row"><span class="nip-key">Sodium</span><span>Mostly from salt. WHO recommends adults stay under 2,000 mg/day. Canned beans: drain and rinse to reduce sodium.</span></div>
@@ -4466,13 +4503,13 @@ const STATIC_FAQ=[
 <b>2. Tiệt trùng bằng nhiệt.</b> Lon đã hàn kín được gia nhiệt ở áp suất cao để tiêu diệt vi khuẩn có thể làm hỏng sản phẩm.<br>
 <b>3. Bảo quản đúng.</b> Để nơi khô ráo, thoáng mát, tránh nắng.<br>
 <div class="good">✅ Hạn sử dụng: đậu, bắp, cá và nước cốt dừa lon 36 tháng; puree cà chua và nước cốt dừa 65ml 18 tháng; tương ớt 24 tháng.</div>
-<div class="note">💬 <b>Cách nói:</b> "Lon được hàn kín rồi tiệt trùng bằng nhiệt nên không cần thêm chất bảo quản. Mở ra rồi thì mình chuyển sang hộp sạch có nắp, để tủ lạnh và dùng trong vài ngày như nhãn ghi ạ."</div>
+<div class="note">💬 <b>Cách nói:</b> "Lon được hàn kín rồi tiệt trùng bằng nhiệt nên không cần thêm chất bảo quản. Mở ra rồi thì mình chuyển sang hộp sạch có nắp, để tủ lạnh và dùng sớm: cá ngừ trong 2 ngày, nước cốt dừa trong 3 ngày theo nhãn ạ."</div>
 <div class="warn">⚠️ Lon phồng, rò rỉ hoặc móp ở mí: không bán, chụp ảnh và báo leader ngay.</div>`,
    a_en:`<b>1. Sealed.</b> Cans are vacuumed and seamed tight so outside air and bacteria cannot get in.<br>
 <b>2. Sterilized by heat.</b> The sealed can is heated at high pressure to destroy the bacteria that can spoil food.<br>
 <b>3. Stored correctly.</b> Cool, dry, away from sunlight.<br>
 <div class="good">✅ Shelf life: beans, corn, fish and canned coconut milk 36 months; tomato puree and 65ml coconut milk 18 months; chilli sauce 24 months.</div>
-<div class="note">💬 <b>How to say it:</b> "The can is sealed and then sterilized by heat, so no preservatives need to be added. Once opened, move it to a clean covered container, refrigerate and use within a few days as the label says."</div>
+<div class="note">💬 <b>How to say it:</b> "The can is sealed and then sterilized by heat, so no preservatives need to be added. Once opened, move it to a clean covered container, refrigerate and use soon: tuna within 2 days, coconut milk within 3 days, as the labels say."</div>
 <div class="warn">⚠️ Swollen, leaking or seam-dented cans: do not sell, take a photo and tell your leader at once.</div>`},
 
   {id:'sp2',cat:'san_pham',cat_label:'📦 Sản phẩm',tags:'đậu Hà Lan, peas, màu sắc, phẩm màu',
@@ -4549,22 +4586,22 @@ Some brands look brighter green because they use permitted colours, listed on th
 
   {id:'kd2',cat:'kinh_doanh',cat_label:'💼 Kinh doanh & Thị trường',tags:'phân phối, GT, MT, HoReCa, độ phủ',
    q_vi:'DGM phân phối Ayam Brand tại Việt Nam qua những kênh nào?',q_en:'Through which channels does DGM distribute Ayam Brand in Vietnam?',
-   a_vi:`<b>Số điểm bán theo danh sách cửa hàng năm 2025: 1.694 điểm trên toàn quốc.</b><br>
+   a_vi:`<b>Ayam Brand có mặt ở hơn 1.800 điểm bán trên toàn quốc (danh sách tháng 12/2026).</b><br>
 <table><thead><tr><th>Kênh</th><th>Gồm</th></tr></thead><tbody>
-<tr><td>GT (chợ, tạp hóa)</td><td>Miền Trung 660, miền Nam 546, miền Bắc 139 điểm</td></tr>
-<tr><td>MT (siêu thị, cửa hàng tiện lợi)</td><td>385 cửa hàng siêu thị và 65 điểm tiện lợi, đại lý phụ</td></tr>
+<tr><td>GT</td><td>Cửa hàng trong chợ, tạp hóa, nhà phân phối ở miền Bắc, miền Trung, miền Nam</td></tr>
+<tr><td>MT</td><td>Siêu thị, cửa hàng tiện lợi, cửa hàng thực phẩm</td></tr>
 <tr><td>B2B / HoReCa</td><td>Khách sạn, nhà hàng, quán cà phê, bếp ăn công ty, trường học</td></tr>
 <tr><td>Online</td><td>Shopee, Lazada, TikTok Shop</td></tr>
 </tbody></table>
-<div class="note">📌 Đây là số của năm 2025. Khi báo cáo hoặc nói với khách, hỏi leader số mới nhất.</div>`,
-   a_en:`<b>Outlets in the 2025 store list: 1,694 nationwide.</b><br>
+<div class="note">📌 Số điểm bán từng vùng, từng chuỗi: mở mục Dữ liệu 2026 › Điểm bán. Nói với khách thì dùng số chung "hơn 1.800 điểm bán".</div>`,
+   a_en:`<b>Ayam Brand is sold in more than 1,800 outlets nationwide (December 2026 store list).</b><br>
 <table><thead><tr><th>Channel</th><th>Includes</th></tr></thead><tbody>
-<tr><td>GT (markets, grocery shops)</td><td>Central 660, South 546, North 139 outlets</td></tr>
-<tr><td>MT (supermarkets, convenience)</td><td>385 supermarkets and 65 convenience / sub-distributor outlets</td></tr>
+<tr><td>GT</td><td>Market stalls, grocery shops and distributors in the North, Central and South</td></tr>
+<tr><td>MT</td><td>Supermarkets, convenience stores, food stores</td></tr>
 <tr><td>B2B / HoReCa</td><td>Hotels, restaurants, cafés, company canteens, schools</td></tr>
 <tr><td>Online</td><td>Shopee, Lazada, TikTok Shop</td></tr>
 </tbody></table>
-<div class="note">📌 These are 2025 figures. Ask your leader for the latest numbers before quoting them.</div>`},
+<div class="note">📌 Outlets by region and chain: open 2026 data › Outlets. With customers, use the general figure "more than 1,800 outlets".</div>`},
 
 
 
@@ -4974,8 +5011,8 @@ if(SHEET_CSV_URL && SHEET_CSV_URL!=='YOUR_GOOGLE_SHEET_CSV_URL_HERE'){
 // ─────────────────────────────────────────────
 const CP_META={
   tuna:{icon:'🐟',vi:'CÁ NGỪ',en:'TUNA',
-    ayam_vi:'⭐ Vị trí Ayam Brand: cao cấp. Tỷ lệ cá ngừ ghi rõ trên nhãn (65-78% tùy loại), nhãn ghi không chất bảo quản và không thêm bột ngọt, có logo Dolphin Friendly và Halal JAKIM. 7 loại: ngâm dầu, ngâm nước, dầu ô-liu, ngâm ớt. Hạn sử dụng 36 tháng. Giá cao hơn nhóm phổ thông: bán bằng nhãn rõ ràng và chất lượng.',
-    ayam_en:'⭐ Ayam Brand position: premium. Tuna percentage printed on the label (65-78% depending on the product), "no preservatives, no added MSG", Dolphin Friendly and JAKIM Halal logos. 7 products: oil, water, olive oil, chilli. 36-month shelf life. Priced above mainstream: sell on a clear label and quality.',
+    ayam_vi:'⭐ Vị trí Ayam Brand: cao cấp. Tỷ lệ cá ngừ ghi rõ trên nhãn (65-78% tùy loại, riêng cá ngừ cà chua ớt 43% vì nhiều sốt), nhãn ghi không chất bảo quản và không thêm bột ngọt, có logo Dolphin Friendly và Halal JAKIM. 8 loại: ngâm nước, dầu ô-liu, dầu hướng dương, ớt, cà chua ớt. Hạn sử dụng 36 tháng. Giá cao hơn nhóm phổ thông: bán bằng nhãn rõ ràng và chất lượng.',
+    ayam_en:'⭐ Ayam Brand position: premium. Tuna percentage printed on the label (65-78% depending on the product; tomato chilli tuna 43% because of the sauce), "no preservatives, no added MSG", Dolphin Friendly and JAKIM Halal logos. 8 products: water, olive oil, sunflower oil, chilli, tomato chilli. 36-month shelf life. Priced above mainstream: sell on a clear label and quality.',
 
     ladder:[{n:'Sea Crown',t:''},{n:'Century',t:''},{n:'Nautilus',t:''},{n:'AYAM BRAND',t:'ayam'}]},
   sardmack:{icon:'🐟',vi:'CÁ TRÍCH & CÁ THU',en:'SARDINES & MACKEREL',
@@ -5031,7 +5068,7 @@ const CP_DATA=[
  weak:['Nhận diện thương hiệu mờ nhạt, dễ nhầm với Sea Crown','Ít loại để chọn, không có dòng dầu ô-liu nguyên chất','Gần như không có hoạt động branding riêng'],
  ch:['MT','GT một phần'],
  tm:'Chủ yếu promo giảm giá theo đợt tại MT.',
- counter:'💬 Cách trả lời: Giới thiệu 7 loại cá ngừ Ayam Brand (khúc hoặc xé, ngâm dầu, ngâm nước, dầu ô-liu, ngâm ớt), logo Dolphin Friendly và thương hiệu có từ năm 1892.'},
+ counter:'💬 Cách trả lời: Giới thiệu các loại cá ngừ Ayam Brand (khúc hoặc xé, ngâm nước, dầu ô-liu, ngâm ớt, cà chua ớt), logo Dolphin Friendly và thương hiệu có từ năm 1892.'},
 
 // ══ CÁ TRÍCH & CÁ THU ══
 {cat:'sardmack',name:'BA CÔ GÁI',origin:'🇹🇭→🇻🇳 Royal Foods (Thái, nhà máy tại VN)',owner:'Three Lady Cooks · Royal Foods VN',tier:'mass',
@@ -5547,7 +5584,8 @@ const TD_DEMO=[
 
 
 
- <script src="hub-master.js"></script>
+<script src="hub-app.js"></script>
+<script src="hub-master.js"></script>
 <script src="quiz/quiz.js"></script>
 
 <script>

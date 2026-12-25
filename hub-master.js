@@ -1,7 +1,11 @@
 /*
  * DGM TRAINING HUB — MASTER DATA CONNECTOR  (hub-master.js)
- * Phiên bản 1.1 (24/12/2026)
+ * Phiên bản 1.2 (25/12/2026)
  * Thay đổi:
+ *  1. Sản phẩm sẽ ngưng khi hết hàng có nhãn đỏ ở SKU Directory, Thành phần & Claim, Sản phẩm chủ lực;
+ *     SKU Directory có thêm nút lọc riêng. Danh sách lấy từ hub-app.js sau khi đăng nhập.
+ *  2. Ô thống kê ở trang Thương hiệu hiện số sản phẩm đang bán, không tính hàng sẽ ngưng.
+ * Bản 1.1 (24/12/2026):
  *  1. Điền ảnh sản phẩm từ master vào trang "Sản phẩm chủ lực" (thẻ có data-sku).
  *  2. Chưa tải được master thì giữ nguyên thẻ chứng nhận có sẵn, không hiện ô trống.
  *  3. Số chứng nhận còn là số giữ chỗ (XXXX) thì chưa hiện số và ngày hiệu lực.
@@ -59,6 +63,9 @@
     'thailand': ['o-th', '🇹🇭'], 'indonesia': ['o-id', '🇮🇩'], 'italy': ['o-it', '🇮🇹']
   };
   const certById = id => (M && M.certs || []).find(c => c.cert_id === id);
+  // Sản phẩm sẽ ngưng khi hết hàng: theo sheet Sản phẩm của master, do hub-app.js tải về sau khi đăng nhập
+  const isOff = p => !!(window.DGMHub && DGMHub.off(p.sku_id));
+  const offTag = p => (isOff(p) ? `<span class="hm-off">${t('Sẽ ngưng khi hết hàng', 'Phasing out')}</span>` : '');
 
   // Link chia sẻ Google Drive → danh sách link ảnh thử lần lượt
   function imgSources(u) {
@@ -110,6 +117,7 @@
   css.textContent = `
   .hm-broken{border-color:#f5b041;color:#e67e22;background:#fff8ee;}
   .hm-ph{color:#b0b0b0;font-style:italic;font-size:11.5px;}
+  .hm-off{display:inline-block;background:#FDECEE;color:#9B0D22;border-radius:8px;font-size:11.5px;font-weight:700;padding:2px 8px;margin-top:4px;}
   .hm-slot{display:flex;align-items:center;justify-content:center;border:1.5px dashed #cfd6de;background:#f7f9fb;color:#b8c1cc;}
   .hm-thumb{width:40px;height:40px;border-radius:8px;object-fit:contain;font-size:18px;background:#fff;}
   .hm-pimg{width:72px;height:72px;border-radius:10px;object-fit:contain;flex-shrink:0;font-size:30px;background:#fff;}
@@ -184,14 +192,14 @@
     if (!M) { body.innerHTML = `<tr><td colspan="9" class="hm-empty">${emptyState()}</td></tr>`; return; }
     const q = K(document.getElementById('skuSearch').value);
     const f = typeof skuFilter !== 'undefined' ? skuFilter : 'all';
-    const rows = M.products.filter(p => (f === 'all' || p.group === f) &&
+    const rows = M.products.filter(p => (f === 'all' || (f === 'off' ? isOff(p) : p.group === f)) &&
       (!q || K([p.sku_id, p.brand, p.name_vi, p.name_en, p.category_vi, p.category_en, p.origin_vi, p.declaration_no]
         .join(' ')).includes(q)));
     if (!rows.length) { body.innerHTML = `<tr><td colspan="9" class="hm-empty">${t('Không tìm thấy sản phẩm.', 'No matching product.')}</td></tr>`; return; }
     body.innerHTML = rows.map((p, i) => `<tr>
       <td>${i + 1}</td>
       <td>${imgSlot(p.image_url, (GROUP[p.group] || {}).ic || '📦', 'hm-thumb')}</td>
-      <td><b>${val(p.name_vi, p.name_en)}</b><span class="hm-sub">${E(p.brand)} · ${E(p.sku_id)}</span></td>
+      <td><b>${val(p.name_vi, p.name_en)}</b><span class="hm-sub">${E(p.brand)} · ${E(p.sku_id)}</span>${offTag(p)}</td>
       <td>${val(p.category_vi, p.category_en)}</td>
       <td>${packText(p)}</td>
       <td>${originBadge(p)}</td>
@@ -275,7 +283,7 @@
               <div class="il-name">${val(p.name_vi, p.name_en)}</div>
               <span class="il-grp g-${p.group}">${t(g.vi, g.en)}</span>
             </div>
-            <div class="hm-sub">${E(p.brand)} · ${E(p.sku_id)}</div>
+            <div class="hm-sub">${E(p.brand)} · ${E(p.sku_id)}</div>${offTag(p)}
             <div class="hm-meta">
               <span>📦 ${packText(p)}</span>
               <span>${t('Xuất xứ', 'Origin')}: ${E(t(p.origin_vi, p.origin_en) || '—')}</span>
@@ -333,19 +341,25 @@
       </div></div>`).join('');
   }
 
-  /* ───────── stat "SKU tại VN" ───────── */
+  /* ───────── ô "Sản phẩm đang bán" ───────── */
   function renderStat() {
-    const el = document.querySelector('#statRow .num[data-target="30"], #statRow .num[data-hm="sku"]');
-    if (!el || !M) return;
-    el.dataset.hm = 'sku';
-    el.dataset.target = M.count;
-    setTimeout(() => { el.textContent = M.count; }, 1600); // sau khi animation cũ chạy xong
+    const el = document.querySelector('#statRow .num[data-hm="sku"]');
+    const d = window.DGMHub && DGMHub.data();
+    if (!el || !d) return;
+    const n = d.prods.filter(p => !p.off).length;
+    el.dataset.target = n;
+    setTimeout(() => { el.textContent = n; }, 1600); // sau khi hiệu ứng đếm số chạy xong
   }
 
   /* ───────── ẢNH Ở TRANG SẢN PHẨM CHỦ LỰC ───────── */
   // <div class="prod-img-card" data-sku="SKU-001"><div class="pi-ph">🫘</div>…</div>
   // Có ảnh trong master → phủ ảnh lên biểu tượng; ảnh lỗi → vẫn còn biểu tượng.
   function fillProdImgs() {
+    document.querySelectorAll('.prod-img-card[data-sku]').forEach(c => {
+      const old = c.querySelector('.hm-off');
+      if (old) old.remove();
+      if (isOff({ sku_id: c.dataset.sku })) c.insertAdjacentHTML('beforeend', offTag({ sku_id: c.dataset.sku }));
+    });
     if (!M) return;
     document.querySelectorAll('.prod-img-card[data-sku] .pi-ph').forEach(box => {
       const p = M.products.find(x => x.sku_id === box.closest('.prod-img-card').dataset.sku);
@@ -401,10 +415,15 @@
     b.className = 'sku-filter'; b.dataset.filter = 'huuco'; b.textContent = '🌿 Hữu cơ';
     b.onclick = function () { setSKUFilter(this, 'huuco'); };
     sf.appendChild(b);
+    const n = document.createElement('button');
+    n.className = 'sku-filter'; n.dataset.filter = 'off'; n.textContent = 'Sẽ ngưng khi hết hàng';
+    n.onclick = function () { setSKUFilter(this, 'off'); };
+    sf.appendChild(n);
   }
 
   // khởi động: hiện bản lưu (nếu có) ngay, rồi tải bản mới
   try { const c = localStorage.getItem(LS_KEY); if (c) { M = JSON.parse(c); state = 'cached'; } } catch (_) {}
   window.HubMaster = { reload: () => load(true), data: () => M };
   load(false);
+  if (window.DGMHub) DGMHub.onData(renderAll); // có danh mục mới thì gắn lại nhãn "Sẽ ngưng"
 })();

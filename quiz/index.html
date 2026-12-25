@@ -3,9 +3,21 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
 <title>Kiểm tra Sales – DGM</title>
+<!-- Trang kiểm tra mở riêng, v5.0 (25/12/2026): dùng chung đăng nhập với hub (../hub-app.js) -->
+<script>
+(function(){var ok=false;try{var v=JSON.parse(localStorage.getItem('thub_ve'));ok=!!(v&&v.tk&&v.me&&v.exp>Date.now());}catch(e){}if(!ok)document.documentElement.className+=' khoa';})();
+</script>
 <style>
+  #hubGate{display:none}
+  html.khoa,html.khoa body{background:#0b0b0c!important}
+  html.khoa #hubGate{display:block}
+  html.khoa body>*:not(#hubGate){display:none!important}
+  .hg0{color:#d6d6da;font:16px/1.6 "Segoe UI",Arial,sans-serif;text-align:center;padding:70px 20px}
+  .hg0 button{background:#C8102E;color:#fff;border:0;border-radius:10px;font:700 16px "Segoe UI",Arial,sans-serif;padding:13px 26px;margin-top:14px}
   :root{--red:#C8102E;--yellow:#FFE140;--navy:#1B3A57;--gray:#3E4A59;--cream:#F8F6F0;}
+  *{box-sizing:border-box}
   body{margin:0;background:var(--cream);font-family:"Segoe UI",Arial,sans-serif;color:var(--gray)}
   .top{background:var(--navy);color:#fff;padding:12px 16px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:200}
   .top b{font-size:15px}.top span{display:block;font-size:10px;color:var(--yellow);letter-spacing:.08em;text-transform:uppercase}
@@ -14,8 +26,13 @@
 </style>
 </head>
 <body>
-<div class="top"><div><b>Ayam Brand™ · Kiểm tra kiến thức Sales</b><span>Denis G.M. · Internal use only</span></div><a href="../">← Training Hub</a></div>
+<div id="hubGate"><div class="hg0">Đang mở màn hình đăng nhập…</div></div>
+<script>
+setTimeout(function(){ if(!window.DGMHub) document.getElementById('hubGate').innerHTML='<div class="hg0">Không tải được màn hình đăng nhập.<br>Kiểm tra mạng rồi tải lại trang.<br><button onclick="location.reload()">Tải lại</button></div>'; },15000);
+</script>
+<div class="top"><div><b>Kiểm tra kiến thức Sales</b><span>Ayam Brand · Denis G.M.</span></div><a href="../">← Training Hub</a></div>
 <div id="qz-standalone"></div>
+<script src="../hub-app.js"></script>
 <script src="quiz.js"></script>
 </body>
 </html>

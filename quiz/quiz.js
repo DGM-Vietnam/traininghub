@@ -1,27 +1,28 @@
 /*!
- * DGM Sales Quiz — tab "Kiểm tra" cho Sales Training Hub
- * Phiên bản 4.3 (24/12/2026)
- * Thay đổi: thêm 2 chủ đề "Luật & Nhãn hàng" và "Viết & Giao tiếp" (dùng cùng Quiz.gs 4.3).
+ * DGM Sales Quiz: tab "Kiểm tra" của Sales Training Hub
+ * Phiên bản 5.0 (25/12/2026), đi cùng hub-app.js 1.0 và máy chủ Quiz.gs 5.0
+ * Thay đổi:
+ *  1. Dùng chung đăng nhập của hub, không hỏi tên và mật khẩu riêng nữa.
+ *  2. Bài test đang mở hiện sẵn, bấm Bắt đầu là làm, không cần nhập mã.
+ *  3. Phần quản lý chỉ hiện với người có quyền: tạo bài test theo tháng, có nút chép tin nhắn gửi Zalo.
+ *  4. Bài đã nộp mà mạng chập chờn thì mở thẳng kết quả, không báo lỗi.
  *
- * Gắn vào Hub: thêm 1 dòng trước </body>:
- *   <script src="quiz/quiz.js"></script>
- * Script tự thêm nút "📝 Kiểm tra" vào thanh menu, sub-menu và nội dung.
- * Mở trang không có Hub (quiz.html) thì chạy độc lập.
+ * Nạp SAU hub-app.js. Mở riêng quiz/index.html thì chạy độc lập.
  */
 (function () {
   'use strict';
 
   // ════════ CẤU HÌNH ════════
-  // Dán URL Web App của Apps Script (Deploy → Web app → URL kết thúc bằng /exec)
-  var QUIZ_API = window.DGM_QUIZ_API || 'https://script.google.com/macros/s/AKfycbwhcJp90kcx5yIcF1m6bpzVWsiXBLT7nGZoB4dpmq7ZWb26vrYIxZXaUIkoCrzjU1LcXw/exec';
-  var PING_MS = 20000, LIVE_MS = 5000;
+  // Link máy chủ nằm trong hub-app.js
+  var H = window.DGMHub || null;
+  var LINK_HUB = 'https://dgm-vietnam.github.io/traininghub/';
+  var PING_MS = 20000, LIVE_MS = 6000;
 
   // ════════ TIỆN ÍCH ════════
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function $(sel, root) { return (root || document).querySelector(sel); }
   function $$(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
   function store(k, v) { try { if (v === undefined) { var x = localStorage.getItem(k); return x ? JSON.parse(x) : null; } if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { return null; } }
-  function sstore(k, v) { try { if (v === undefined) return sessionStorage.getItem(k); if (v === null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch (e) { return null; } }
   // "12 phút 05 giây" / ô thời gian có thanh so với giới hạn + cờ làm nhanh bất thường
   function durTxt(sec) { if (sec == null) return '—'; sec = Math.max(0, Math.round(sec)); var m = Math.floor(sec / 60), s2 = sec % 60; return (m ? m + ' phút ' : '') + (s2 < 10 && m ? '0' : '') + s2 + ' giây'; }
   function fastFlag(sec, lim) { return sec != null && lim && sec < lim * 0.2; }
@@ -42,16 +43,7 @@
   var TYPE_VI = { PROBATION: 'Trả bài thử việc', DINHKY: 'Kiểm tra định kỳ', LUYENTAP: 'Luyện tập' };
 
   function api(action, data) {
-    var body = Object.assign({ action: action }, data || {});
-    if (typeof window.DGM_QUIZ_MOCK === 'function') {
-      return new Promise(function (res) { setTimeout(function () { res(window.DGM_QUIZ_MOCK(body)); }, 120); });
-    }
-    if (!/^https:\/\/script\.google\.com\//.test(QUIZ_API)) {
-      return Promise.resolve({ ok: false, error: 'Chưa cấu hình URL Apps Script (QUIZ_API trong quiz.js).' });
-    }
-    return fetch(QUIZ_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) })
-      .then(function (r) { return r.json(); })
-      .catch(function (e) { return { ok: false, error: 'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.', net: true }; });
+    return H ? H.call(action, data) : Promise.resolve({ ok: false, error: 'Không tải được phần đăng nhập. Tải lại trang.' });
   }
 
   // ════════ CSS ════════
@@ -134,12 +126,16 @@
     '.qz .empty{text-align:center;color:var(--qz-muted);padding:24px 10px}',
     '.qz .spin{display:inline-block;width:16px;height:16px;border:2.5px solid rgba(0,0,0,.15);border-top-color:var(--qz-navy);border-radius:50%;animation:qzs .8s linear infinite;vertical-align:middle}',
     '@keyframes qzs{to{transform:rotate(360deg)}}',
-    '@media(max-width:640px){.qz .card{padding:16px 14px}.qz .qtext{font-size:16px}.qz .bigcode b{font-size:32px}.qz .tbar .l{flex-basis:52%}}',
+    '.qz .bigcode .nm{font-size:20px;font-weight:800;color:var(--qz-yellow);line-height:1.25}',
+    '.qz details.more{margin-top:10px;border-top:1px dashed var(--qz-line);padding-top:4px}.qz summary{cursor:pointer;font-weight:700;color:var(--qz-navy);font-size:14px;padding:9px 0}',
+    '.qz .test{border:2px solid var(--qz-y2)}.qz .test p{margin:0 0 12px}.qz .btn.block+.btn.block{margin-top:9px}',
+    '.qz .dang{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap}.qz .dang span{flex:1 1 200px}',
+    '@media(max-width:640px){.qz .card{padding:16px 14px}.qz .qtext{font-size:16px}.qz .bigcode b{font-size:32px}.qz .tbar .l{flex-basis:52%}.qz .dang span{flex-basis:100%}.qz .dang .btn{flex:1}}',
     '@media print{.qz .noprint,.topbar,.nav-wrap,.subnav-wrap{display:none!important}.qz .qs{break-inside:avoid}}'
   ].join('\n');
 
-  // ════════ MOUNT ════════
-  var ROOT_TAKE, ROOT_LEAD, HUB = false;
+  // ════════ GẮN VÀO TRANG ════════
+  var ROOT_TAKE, ROOT_LEAD, HUB = false, NUT, CHON; // NUT: nút Kiểm tra trên menu hub. CHON: đổi tab khi chạy độc lập
 
   function mount() {
     var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
@@ -149,48 +145,75 @@
     if (nav && content && subWrap && typeof window.showGroup === 'function') {
       HUB = true;
       try { GROUP_FIRST['g-quiz'] = 'm-quiz-take'; } catch (e) { /* hub cũ */ }
-      var b = document.createElement('button');
-      b.innerHTML = '📝 <span class="vi-only">Kiểm tra</span><span class="en-only hide">Quiz</span><span class="badge-new">NEW</span>';
-      b.onclick = function () { window.showGroup('g-quiz', b); };
-      nav.appendChild(b);
+      NUT = document.createElement('button');
+      NUT.innerHTML = '📝 <span class="vi-only">Kiểm tra</span><span class="en-only hide">Quiz</span><span class="badge" id="qz-dot" style="display:none"></span>';
+      NUT.onclick = function () { window.showGroup('g-quiz', NUT); };
+      nav.appendChild(NUT);
       var sub = document.createElement('div');
       sub.className = 'subnav hide'; sub.id = 'sub-g-quiz';
       sub.innerHTML = '<button class="active" onclick="subShow(\'m-quiz-take\',this)">✍️ <span class="vi-only">Làm bài kiểm tra</span><span class="en-only hide">Take the quiz</span></button>' +
-        '<button onclick="subShow(\'m-quiz-leader\',this)">🧑‍🏫 <span class="vi-only">Leader</span><span class="en-only hide">Leader</span></button>';
+        '<button id="qz-tab-lead" style="display:none" onclick="subShow(\'m-quiz-leader\',this)">🧑‍🏫 <span class="vi-only">Tạo & quản lý bài test</span><span class="en-only hide">Manage tests</span></button>';
       subWrap.appendChild(sub);
       ROOT_TAKE = document.createElement('div'); ROOT_TAKE.id = 'm-quiz-take'; ROOT_TAKE.className = 'module qz';
       ROOT_LEAD = document.createElement('div'); ROOT_LEAD.id = 'm-quiz-leader'; ROOT_LEAD.className = 'module qz';
       content.appendChild(ROOT_TAKE); content.appendChild(ROOT_LEAD);
-      if (typeof window.setLang === 'function' && window.currentLang === 'en') { /* giữ trạng thái ngôn ngữ */ }
-      // sticky timer dưới thanh menu của Hub
-      var h = 0; ['.topbar', '.nav-wrap', '.subnav-wrap'].forEach(function (s) { var el = $(s); if (el) h += el.offsetHeight; });
-      ROOT_TAKE.style.setProperty('--qz-sticky', (h + 6) + 'px');
-      if (/[#&]quiz/.test(location.hash)) setTimeout(function () { b.click(); }, 50);
+      if (/[#&]quiz/.test(location.hash)) setTimeout(function () { NUT.click(); }, 50);
     } else {
       var host = document.getElementById('qz-standalone') || document.body;
       var wrap = document.createElement('div'); wrap.className = 'qz';
-      wrap.innerHTML = '<div class="ltabs noprint" style="justify-content:center"><button class="on" data-v="take">✍️ Làm bài kiểm tra</button><button data-v="lead">🧑‍🏫 Leader</button></div>';
+      wrap.innerHTML = '<div class="ltabs noprint" style="justify-content:center"><button class="on" data-v="take">✍️ Làm bài kiểm tra</button><button id="qz-tab-lead" style="display:none" data-v="lead">🧑‍🏫 Tạo & quản lý bài test</button></div>';
       host.appendChild(wrap);
       ROOT_TAKE = document.createElement('div'); ROOT_TAKE.className = 'qz';
       ROOT_LEAD = document.createElement('div'); ROOT_LEAD.className = 'qz'; ROOT_LEAD.style.display = 'none';
       host.appendChild(ROOT_TAKE); host.appendChild(ROOT_LEAD);
-      var topEl = $('.top'); if (topEl) ROOT_TAKE.style.setProperty('--qz-sticky', (topEl.offsetHeight + 6) + 'px');
-      $$('button', wrap).forEach(function (bt) {
-        bt.onclick = function () {
-          $$('button', wrap).forEach(function (x) { x.classList.toggle('on', x === bt); });
-          ROOT_TAKE.style.display = bt.dataset.v === 'take' ? '' : 'none';
-          ROOT_LEAD.style.display = bt.dataset.v === 'lead' ? '' : 'none';
-          if (bt.dataset.v === 'lead') Leader.render();
-        };
-      });
-      if (/lead/.test(location.hash)) setTimeout(function () { $$('button', wrap)[1].click(); }, 30);
+      CHON = function (v) {
+        $$('button', wrap).forEach(function (x) { x.classList.toggle('on', x.dataset.v === v); });
+        ROOT_TAKE.style.display = v === 'take' ? '' : 'none';
+        ROOT_LEAD.style.display = v === 'lead' ? '' : 'none';
+        if (v === 'lead') Leader.render();
+      };
+      $$('button', wrap).forEach(function (bt) { bt.onclick = function () { CHON(bt.dataset.v); }; });
     }
-    Take.render();
-    // Leader render khi mở tab lần đầu (Hub)
-    if (HUB) {
-      var obs = new MutationObserver(function () { if (ROOT_LEAD.classList.contains('active') && !Leader.mounted) Leader.render(); });
-      obs.observe(ROOT_LEAD, { attributes: true, attributeFilter: ['class'] });
-    }
+    if (!H) { ROOT_TAKE.innerHTML = '<div class="card"><div class="err">Không tải được phần đăng nhập. Tải lại trang.</div></div>'; return; }
+    // Phần quản lý chỉ dựng khi mở tab lần đầu
+    if (HUB) new MutationObserver(function () { if (ROOT_LEAD.classList.contains('active') && !Leader.mounted) Leader.render(); }).observe(ROOT_LEAD, { attributes: true, attributeFilter: ['class'] });
+    H.onReady(batDau);
+    H.onData(function () { Take.openBox(); cham(); });
+  }
+  /** Đã biết ai đang dùng máy: mở phần làm bài, hiện tab quản lý nếu có quyền */
+  function batDau() {
+    var m = H.me();
+    Take.user = { name: m.n, title: m.t, channel: m.ch, region: m.reg, trackLabel: m.track, levelLabel: m.level };
+    $('#qz-tab-lead').style.display = m.lead ? '' : 'none';
+    Take.home(); cham();
+    Leader.mounted = false;
+    if (HUB && ROOT_LEAD.classList.contains('active')) Leader.render();
+    if (!HUB && /lead/.test(location.hash) && m.lead) CHON('lead');
+  }
+  /** Chấm đỏ trên menu: số bài test đang mở mà mình chưa nộp */
+  function cham() {
+    var d = $('#qz-dot'), dl = H.data(), m = H.me(); if (!d) return;
+    var n = dl && m && !m.mgr ? (dl.open || []).filter(function (o) { return o.st !== 'done'; }).length : 0;
+    d.textContent = n || ''; d.style.display = n ? '' : 'none';
+  }
+  /** hub-app.js gọi: 'take' mở phần làm bài, 'leader' mở phần quản lý */
+  function open(v) {
+    var lead = v === 'leader' && H && H.me() && H.me().lead;
+    if (!HUB) return CHON(lead ? 'lead' : 'take');
+    window.showGroup('g-quiz', NUT);
+    if (lead) window.subShow('m-quiz-leader', $('#qz-tab-lead'));
+  }
+  // Đồng hồ làm bài nằm ngay dưới thanh menu: đo lúc vào làm, vì trước khi đăng nhập menu đang ẩn
+  function dinh() {
+    var h = 0;
+    ['.topbar', '.nav-wrap', '.subnav-wrap', '.top'].forEach(function (s) { var el = $(s); if (el && getComputedStyle(el).position.indexOf('sticky') >= 0) h += el.offsetHeight; });
+    ROOT_TAKE.style.setProperty('--qz-sticky', (h + 6) + 'px');
+  }
+  /** Tin nhắn soạn sẵn để gửi nhóm Zalo */
+  function tinZalo(o) {
+    return o.name + ' đã mở trên Training Hub.\n1. Mở ' + LINK_HUB + '\n2. Chọn tên, nhập mật khẩu Field Report.\n3. ' +
+      (o.type === 'PROBATION' ? 'Vào Kiểm tra, mở mục "Có mã riêng", nhập mã ' + o.code + '.' : 'Bấm "Làm bài" ở đầu trang.') +
+      '\nThời gian ' + o.duration + ' phút, đạt từ ' + o.pass + '%.' + (o.retake ? '' : ' Mỗi người làm 1 lần, bấm Bắt đầu là tính giờ.');
   }
 
   function modal(html, buttons) {
@@ -207,86 +230,56 @@
   //  NHÂN VIÊN LÀM BÀI
   // ════════════════════════════════════════════════════════
   var Take = {
-    st: { staff: null, att: null, answers: {}, cur: 0, tabs: 0, offset: 0, timer: null, ping: null, submitting: false },
-    user: null,
+    st: { att: null, answers: {}, cur: 0, tabs: 0, offset: 0, timer: null, ping: null, submitting: false },
+    user: null, view: '',
 
-    render: function () { if (this.user) this.home(); else this.loginView(); },
-    msg: function (t, err) { var m = $('#qz-msg'); if (m) m.innerHTML = t ? '<div class="' + (err ? 'err' : 'ok-msg') + '">' + esc(t) + '</div>' : ''; },
+    msg: function (t, err) { var m = $('#qz-msg'); if (!m) return; m.innerHTML = t ? '<div class="' + (err ? 'err' : 'ok-msg') + '" style="margin:0 0 14px">' + esc(t) + '</div>' : ''; if (t) m.scrollIntoView({ block: 'center' }); },
 
-    // ── B1: chọn tên + mật khẩu ──
-    loginView: function () {
-      var self = this, saved = store('dgmquiz_user') || {};
-      ROOT_TAKE.innerHTML =
-        '<div class="card" style="max-width:520px;margin:0 auto"><h2>📝 Kiểm tra kiến thức Sales</h2>' +
-        '<div class="muted">Đăng nhập bằng tên và mật khẩu cá nhân để tự luyện tập hoặc làm test định kỳ.</div>' +
-        '<label class="f" for="qz-name">Họ tên</label><select id="qz-name"><option value="">Đang tải danh sách…</option></select>' +
-        '<label class="f" for="qz-pin">Mật khẩu cá nhân</label><input id="qz-pin" type="password" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="Mật khẩu do Leader cấp">' +
-        '<div style="margin-top:16px"><button class="btn red block" id="qz-login">Đăng nhập</button></div><div id="qz-msg"></div></div>';
-      api('init').then(function (r) {
-        var sel = $('#qz-name'); if (!sel) return;
-        if (!r.ok) { sel.innerHTML = '<option value="">—</option>'; self.msg(r.error, true); return; }
-        self.st.config = r.config;
-        var groups = {};
-        r.staff.forEach(function (s) { var g = (CH_VI[s.channel] || s.channel) + (s.region && s.channel === 'GT' ? ' – ' + (REGION_VI[s.region] || s.region) : ''); (groups[g] = groups[g] || []).push(s); });
-        sel.innerHTML = '<option value="">— Chọn tên của bạn —</option>' + Object.keys(groups).sort().map(function (g) {
-          return '<optgroup label="' + esc(g) + '">' + groups[g].map(function (s) { return '<option value="' + esc(s.name) + '">' + esc(s.name) + ' · ' + esc(s.title) + '</option>'; }).join('') + '</optgroup>';
-        }).join('');
-        if (saved.name) sel.value = saved.name;
-      });
-      var go = function () { self.login(); };
-      $('#qz-login').onclick = go;
-      $('#qz-pin').onkeydown = function (e) { if (e.key === 'Enter') go(); };
-    },
-    login: function () {
-      var self = this, name = $('#qz-name').value, pin = $('#qz-pin').value.trim();
-      if (!name) return self.msg('Chọn tên của bạn trong danh sách.', true);
-      var b = $('#qz-login'); b.disabled = true; b.innerHTML = '<span class="spin"></span> Đang kiểm tra…';
-      api('login', { name: name, staffPin: pin }).then(function (r) {
-        b.disabled = false; b.textContent = 'Đăng nhập';
-        if (!r.ok) return self.msg(r.error, true);
-        self.user = Object.assign({ pin: pin }, r);
-        store('dgmquiz_user', { name: r.name });
-        self.home();
-      });
-    },
-    logout: function () { this.user = null; this.loginView(); },
-
-    // ── B2: chọn loại thực hiện ──
+    // ── Trang chính: bài test đang mở, tự luyện, kết quả ──
     home: function () {
-      var self = this, u = self.user, cfg = self.st.config || { size: 40, duration: 30, pass: 80 };
+      var self = this, u = self.user; if (!u) return;
       var pending = store('dgmquiz_att');
-      if (pending && pending.name !== u.name) pending = null;
+      if (pending && (pending.name !== u.name || pending.mode !== 'PRACTICE')) pending = null;
+      self.view = 'home';
       ROOT_TAKE.innerHTML =
-        '<div class="card"><div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap"><div>' +
-        '<h2 style="margin-bottom:4px">👋 Chào ' + esc(u.name) + '</h2><div class="muted">' + esc(u.title) + ' · ' + esc(CH_VI[u.channel] || u.channel) + (u.region ? ' · ' + esc(REGION_VI[u.region] || u.region) : '') + ' · Đề <b>' + esc(u.trackLabel) + ' – ' + esc(u.levelLabel) + '</b></div></div>' +
-        '<button class="btn sm ghost" id="qz-out">Đăng xuất</button></div>' +
-        '<div class="rules"><div class="rule"><b>' + cfg.size + '</b>câu trắc nghiệm</div><div class="rule"><b>' + cfg.duration + '′</b>thời gian làm bài</div><div class="rule"><b>≥' + cfg.pass + '%</b>điểm đạt</div></div>' +
-        (pending && pending.attemptId ? '<div class="tabwarn">Bạn có bài <b>' + esc(pending.label || '') + '</b> đang làm dở. <button class="btn sm" id="qz-resume" style="margin-left:6px">Tiếp tục làm</button></div>' : '') +
-        '</div>' +
-        '<div class="row">' +
-        '<div class="card" style="margin-bottom:16px"><h2>📘 Tự luyện tập</h2><div class="muted" style="min-height:58px">Đề ngẫu nhiên theo vị trí của bạn. Làm bao nhiêu lần cũng được, xem đáp án và giải thích ngay sau khi nộp. Không tính vào xếp hạng.</div>' +
-        '<button class="btn block" id="qz-practice" style="margin-top:12px">Bắt đầu luyện tập</button></div>' +
-        '<div class="card" style="margin-bottom:16px"><h2>📝 Test định kỳ</h2><div class="muted">Nhập mật khẩu kỳ test do Leader cung cấp (VD: Test tháng 10/2026). Mỗi kỳ chỉ làm 1 lần, có xếp hạng.</div>' +
-        '<input id="qz-code" type="text" autocomplete="off" placeholder="Mật khẩu kỳ test" maxlength="30" style="margin-top:10px;text-transform:uppercase">' +
-        '<button class="btn red block" id="qz-periodic" style="margin-top:10px">Vào làm test</button></div>' +
-        '</div>' +
-        '<div class="card"><h2>📊 Kết quả của tôi</h2><div class="muted">Điểm, thứ hạng và nhận xét các lần đã làm.</div><button class="btn ghost" id="qz-mine" style="margin-top:10px">Xem kết quả</button><div id="qz-msg"></div></div>';
-      $('#qz-out').onclick = function () { self.logout(); };
+        '<div id="qz-open"></div><div id="qz-msg"></div>' +
+        '<div class="card"><h2>📘 Tự luyện tập</h2><div class="muted">Đề ngẫu nhiên đúng vị trí của bạn: <b>' + esc(u.trackLabel) + ', ' + esc(u.levelLabel) + '</b>. Làm bao nhiêu lần cũng được, xem đáp án và giải thích ngay sau khi nộp. Không tính vào xếp hạng.</div>' +
+        '<button class="btn block" id="qz-practice" style="margin-top:12px">' + (pending ? 'Làm tiếp bài luyện tập đang dở' : 'Bắt đầu luyện tập') + '</button></div>' +
+        '<div class="card"><h2>📊 Kết quả của tôi</h2><div class="muted">Điểm, thứ hạng và nhận xét các lần đã làm.</div><button class="btn ghost block" id="qz-mine" style="margin-top:12px">Xem kết quả</button></div>' +
+        '<div class="card"><details><summary style="padding:0">Có mã riêng (trả bài thử việc)</summary><div class="muted" style="margin-top:8px">Nhập mã do người quản lý gửi cho bạn.</div>' +
+        '<input id="qz-code" type="text" autocomplete="off" autocapitalize="characters" aria-label="Mã bài test" placeholder="Mã bài test" maxlength="30" style="margin-top:10px;text-transform:uppercase">' +
+        '<button class="btn block" id="qz-periodic" style="margin-top:10px">Vào làm bài</button></details></div>';
+      self.openBox();
       $('#qz-practice').onclick = function () { self.start('PRACTICE', '', this); };
-      $('#qz-periodic').onclick = function () { var c = $('#qz-code').value.trim(); if (!c) return self.msg('Nhập mật khẩu kỳ test do Leader cung cấp.', true); self.start('PERIODIC', c, this); };
+      $('#qz-periodic').onclick = function () { var c = $('#qz-code').value.trim(); if (!c) return self.msg('Nhập mã bài test.', true); self.start('PERIODIC', c, this); };
       $('#qz-code').onkeydown = function (e) { if (e.key === 'Enter') $('#qz-periodic').click(); };
       $('#qz-mine').onclick = function () { self.myResults(); };
-      var rs = $('#qz-resume'); if (rs) rs.onclick = function () { self.start(pending.mode, pending.code, this); };
+    },
+    /** Thẻ bài test đang mở, vẽ lại khi hub có dữ liệu mới */
+    openBox: function () {
+      var self = this, box = $('#qz-open'), d = H.data(); if (self.view !== 'home' || !box) return;
+      if (!d) { box.innerHTML = '<div class="card"><span class="spin"></span> Đang xem có bài test nào đang mở…</div>'; return; }
+      var ds = d.open || [];
+      box.innerHTML = ds.map(function (o, i) {
+        var nut = o.st === 'doing' ? 'Làm tiếp' : o.st === 'late' ? 'Mở và nộp bài' : o.st === 'done' ? (o.retake ? 'Làm lại' : '') : 'Bắt đầu làm bài';
+        return '<div class="card' + (o.st === 'done' ? '' : ' test') + '"><h2>📝 ' + esc(o.name) + '</h2>' +
+          (o.st === 'done' ? '<p style="margin:0 0 12px">Bạn đã nộp bài, đúng <b class="' + pctClass(o.pct) + '">' + String(o.pct).replace('.', ',') + '%</b>. Mức đạt: ' + o.pass + '%.</p>'
+            : '<div class="rules"><div class="rule"><b>' + d.cfg.size + '</b>câu trắc nghiệm</div><div class="rule"><b>' + o.dur + '</b>phút</div><div class="rule"><b>' + o.pass + '%</b>là đạt</div></div>' +
+              (o.st === 'doing' ? '<div class="tabwarn">Bạn đang làm dở, đồng hồ vẫn chạy.</div>' : o.st === 'late' ? '<div class="tabwarn">Đã hết giờ mà bài chưa được nộp. Mở ra là hệ thống nộp các câu bạn đã chọn.</div>'
+                : '<p class="muted">Bấm Bắt đầu là tính giờ. Nên ngồi chỗ mạng ổn định và làm một mạch.' + (o.retake ? '' : ' Mỗi người làm 1 lần.') + '</p>')) +
+          (nut ? '<button class="btn red block" data-i="' + i + '">' + nut + '</button>' : '') + (o.st === 'done' ? '<button class="btn ghost block" data-kq="1">Xem kết quả của tôi</button>' : '') + '</div>';
+      }).join('') || '<div class="card"><h2>📝 Bài test tháng</h2><div class="muted">Chưa có bài nào đang mở. Khi có bài mới, hub nhắc ngay ở đầu trang.</div></div>';
+      $$('button', box).forEach(function (b) { b.onclick = function () { if (b.dataset.kq) return self.myResults(); self.start('PERIODIC', ds[Number(b.dataset.i)].code, b); }; });
     },
 
-    // ── B3: làm bài ──
+    // ── Làm bài ──
     start: function (mode, code, btn) {
       var self = this, u = self.user;
       var old = btn ? btn.innerHTML : '';
       if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Đang tạo đề…'; }
-      api('start', { name: u.name, staffPin: u.pin, mode: mode, code: code }).then(function (r) {
+      api('start', { mode: mode, code: code }).then(function (r) {
         if (btn) { btn.disabled = false; btn.innerHTML = old; }
-        if (!r.ok) { if (r.needPin) return self.logout(); return self.msg(r.error, true); }
+        if (!r.ok) { if (r.auth === false) return; self.msg(r.error, true); if (!r.net) H.refresh(); return; }
         store('dgmquiz_att', { name: u.name, mode: mode, code: code, attemptId: r.attemptId, label: r.session.name });
         var local = store('dgmquiz_ans_' + r.attemptId) || {};
         var answers = Object.assign({}, r.draft || {}, local);
@@ -298,11 +291,11 @@
     },
 
     // ── Kết quả của tôi ──
-    myResults: function () {
-      var self = this, u = self.user;
+    myResults: function (bao) {
+      var self = this, u = self.user; self.view = 'mine';
       ROOT_TAKE.innerHTML = '<div class="card"><span class="spin"></span> Đang tải kết quả…</div>';
-      api('myResults', { name: u.name, staffPin: u.pin }).then(function (r) {
-        if (!r.ok) { if (r.needPin) return self.logout(); ROOT_TAKE.innerHTML = '<div class="card"><div class="err">' + esc(r.error) + '</div></div>'; return; }
+      api('myResults').then(function (r) {
+        if (!r.ok) { if (r.auth === false) return self.home(); ROOT_TAKE.innerHTML = '<div class="card"><div class="err">' + esc(r.error) + '</div><button class="btn ghost" id="qz-back" style="margin-top:12px">← Quay lại</button></div>'; $('#qz-back').onclick = function () { self.home(); }; return; }
         var tests = r.list.filter(function (x) { return !x.practice; }), prac = r.list.filter(function (x) { return x.practice; });
         var card = function (x) {
           return '<div class="qs"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><div><b style="color:var(--qz-navy)">' + esc(x.sessionName) + '</b><div class="muted">' + esc(x.date) + (x.level ? ' · ' + esc(x.level) : '') + (x.durSec != null ? ' · ⏱ ' + durTxt(x.durSec) : '') + '</div></div>' +
@@ -313,8 +306,8 @@
             '</div>';
         };
         var best = prac.length ? Math.max.apply(null, prac.map(function (x) { return x.pct; })) : null;
-        ROOT_TAKE.innerHTML = '<div class="card"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><h2 style="margin:0">📊 Kết quả của ' + esc(u.name) + '</h2><button class="btn sm ghost" id="qz-back">← Quay lại</button></div></div>' +
-          '<div class="card"><h2>📝 Test định kỳ (' + tests.length + ')</h2>' + (tests.length ? tests.map(card).join('') : '<div class="empty">Chưa làm kỳ test nào.</div>') + '</div>' +
+        ROOT_TAKE.innerHTML = (bao ? '<div class="ok-msg" style="margin:0 0 14px">' + esc(bao) + '</div>' : '') + '<div class="card"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><h2 style="margin:0">📊 Kết quả của ' + esc(u.name) + '</h2><button class="btn sm ghost" id="qz-back">← Quay lại</button></div></div>' +
+          '<div class="card"><h2>📝 Bài test (' + tests.length + ')</h2>' + (tests.length ? tests.map(card).join('') : '<div class="empty">Chưa làm bài test nào.</div>') + '</div>' +
           '<div class="card"><h2>📘 Tự luyện tập (' + prac.length + ' lần' + (best != null ? ' · cao nhất ' + best + '%' : '') + ')</h2>' + (prac.length ? prac.slice(0, 10).map(card).join('') : '<div class="empty">Chưa luyện tập lần nào.</div>') + '</div>';
         $('#qz-back').onclick = function () { self.home(); };
         window.scrollTo({ top: ROOT_TAKE.offsetTop - 120, behavior: 'smooth' });
@@ -325,7 +318,7 @@
     answeredCount: function () { var a = this.st.answers; return this.st.att.questions.filter(function (q) { return a[q.id] !== undefined; }).length; },
 
     quizView: function () {
-      var self = this, A = self.st.att;
+      var self = this, A = self.st.att; self.view = 'quiz'; dinh();
       ROOT_TAKE.innerHTML =
         '<div class="qbar"><div class="t" id="qz-timer">--:--</div><div class="p"><b id="qz-prog">0/' + A.questions.length + '</b> câu đã trả lời<small>' + esc(self.st.name) + ' · ' + esc(A.session.name) + ' · Đề ' + esc(A.trackLabel) + (A.levelLabel ? ' · ' + esc(A.levelLabel) : '') + '</small><div class="pbar"><i id="qz-pbar" style="width:0"></i></div></div></div>' +
         '<div id="qz-tabwarn"></div>' +
@@ -438,21 +431,21 @@
       ROOT_TAKE.innerHTML = '<div class="card" style="text-align:center"><span class="spin"></span> ' + (auto ? 'Hết giờ — đang nộp bài…' : 'Đang nộp bài và chấm điểm…') + '</div>';
       var send = function (tries) {
         api('submit', { attemptId: A.attemptId, answers: self.st.answers, tabs: self.st.tabs }).then(function (r) {
-          if (!r.ok && r.net && tries < 5) { setTimeout(function () { send(tries + 1); }, 3000); ROOT_TAKE.querySelector('.card').innerHTML = '<span class="spin"></span> Mạng chập chờn — đang thử nộp lại (' + (tries + 1) + ')…'; return; }
+          if (!r.ok && r.net && tries < 5) { setTimeout(function () { send(tries + 1); }, 3000); ROOT_TAKE.querySelector('.card').innerHTML = '<span class="spin"></span> Mạng chập chờn, đang thử nộp lại lần ' + (tries + 1) + '…'; return; }
+          var xong = function () { store('dgmquiz_ans_' + A.attemptId, null); store('dgmquiz_tabs_' + A.attemptId, null); store('dgmquiz_att', null); H.refresh(); };
+          if (r.already) { xong(); return self.myResults('Bài của bạn đã được nộp.'); }
           if (!r.ok) {
-            ROOT_TAKE.innerHTML = '<div class="card"><div class="err">' + esc(r.error) + '</div>' + (r.already ? '' : '<p class="muted">Bài làm đã được lưu trên máy. Bấm "Thử nộp lại" khi có mạng.</p><button class="btn red" id="qz-retry">Thử nộp lại</button>') + '</div>';
+            ROOT_TAKE.innerHTML = '<div class="card"><div class="err">' + esc(r.error) + '</div><p class="muted">Bài làm đã được lưu trên máy. Bấm "Thử nộp lại" khi có mạng.</p><button class="btn red" id="qz-retry">Thử nộp lại</button></div>';
             var rt = $('#qz-retry'); if (rt) rt.onclick = function () { self.st.submitting = false; self.submit(false); };
             return;
           }
-          store('dgmquiz_ans_' + A.attemptId, null); store('dgmquiz_tabs_' + A.attemptId, null);
-          store('dgmquiz_att', null);
-          self.resultView(r);
+          xong(); self.resultView(r);
         });
       };
       send(0);
     },
     resultView: function (r) {
-      var self = this, c = r.pass ? 'var(--qz-good)' : 'var(--qz-red)';
+      var self = this, c = r.pass ? 'var(--qz-good)' : 'var(--qz-red)'; self.view = 'result';
       ROOT_TAKE.innerHTML =
         '<div class="card"><h2>' + (r.pass ? '🎉 Chúc mừng!' : '📘 Cần ôn thêm') + '</h2>' +
         '<div class="score"><div class="ring" style="--v:' + r.pct + ';--c:' + c + '"><div><b>' + r.pct + '%</b><small>' + r.correct + '/' + r.total + ' câu</small></div></div>' +
@@ -460,7 +453,7 @@
         (r.durSec != null ? '<div style="margin-top:8px">⏱ Thời gian làm: <b>' + durTxt(r.durSec) + '</b>' + (r.limitSec ? ' <span class="muted">/ ' + Math.round(r.limitSec / 60) + ' phút</span>' : '') + '</div>' : '') +
         '<p style="margin-top:8px">Ngưỡng đạt: <b>' + r.passMark + '%</b>. ' + (r.pass ? 'Bạn nắm vững kiến thức nền tảng — tiếp tục giữ phong độ!' : 'Leader sẽ cùng bạn ôn lại các chủ đề còn yếu bên dưới.') + '</p></div></div>' +
         (r.comment ? '<div class="ex" style="font-size:14px;margin-top:12px">💬 ' + esc(r.comment) + '</div>' : '') +
-        (r.rank ? '<div style="margin-top:8px"><span class="badge prog">Hạng tạm thời ' + r.rank.rank + '/' + r.rank.of + ' trong kỳ ' + esc(r.sessionName || '') + '</span> <span class="muted">(thứ hạng cập nhật khi cả team nộp xong)</span></div>' : '') +
+        (r.rank ? '<div style="margin-top:8px"><span class="badge prog">Hạng tạm thời ' + r.rank.rank + '/' + r.rank.of + ', ' + esc(r.sessionName || '') + '</span> <span class="muted">(thứ hạng còn đổi cho tới khi cả team nộp xong)</span></div>' : '') +
         '<h3>Kết quả theo chủ đề</h3>' +
         r.topics.sort(function (a, b) { return a.correct / a.total - b.correct / b.total; }).map(function (t) {
           var p = Math.round(t.correct * 100 / t.total);
@@ -473,7 +466,7 @@
         }).join('') : '<div class="empty">Không sai câu nào. Xuất sắc! 🏆</div>') + '</div>'
           : '<div class="card"><div class="muted">Bạn sai ' + r.wrongCount + ' câu. Đáp án và giải thích chi tiết sẽ được Leader trao đổi trong buổi training sau.</div></div>') +
         '<div class="card"><div class="row"><button class="btn ghost" id="qz-back">← Về trang chính</button>' + (r.practice ? '<button class="btn" id="qz-again">Luyện tập thêm một đề</button>' : '<button class="btn" id="qz-mine2">Xem kết quả của tôi</button>') + '</div></div>';
-      $('#qz-back').onclick = function () { self.st.att = null; self.render(); };
+      $('#qz-back').onclick = function () { self.st.att = null; self.home(); };
       var ag = $('#qz-again'); if (ag) ag.onclick = function () { self.start('PRACTICE', '', this); };
       var mn = $('#qz-mine2'); if (mn) mn.onclick = function () { self.myResults(); };
       window.scrollTo({ top: ROOT_TAKE.offsetTop - 120, behavior: 'smooth' });
@@ -484,103 +477,115 @@
   //  LEADER
   // ════════════════════════════════════════════════════════
   var Leader = {
-    mounted: false, pin: null, me: null, view: 'live', liveCode: null, liveT: null, sessions: [], bank: null, picked: {},
+    mounted: false, me: null, view: 'live', liveCode: null, liveT: null, sessions: [], bank: null, picked: {},
 
     render: function () {
-      this.mounted = true;
-      this.pin = sstore('dgmquiz_lpin');
-      if (!this.pin) return this.loginView();
-      var self = this;
-      api('leaderLogin', { pin: self.pin }).then(function (r) {
-        if (!r.ok) { sstore('dgmquiz_lpin', null); self.pin = null; return self.loginView(r.error); }
-        self.me = r; self.shell();
-      });
-      ROOT_LEAD.innerHTML = '<div class="card"><span class="spin"></span> Đang tải…</div>';
-    },
-    loginView: function (err) {
-      var self = this;
-      ROOT_LEAD.innerHTML = '<div class="card" style="max-width:420px;margin:0 auto"><h2>🧑‍🏫 Khu vực Leader</h2><div class="muted">Tạo kỳ test, theo dõi realtime, xem đáp án &amp; giải thích, ghi nhận training.</div>' +
-        '<label class="f" for="qz-lpin">Mã PIN Leader</label><input id="qz-lpin" type="password" inputmode="numeric" autocomplete="off">' +
-        '<div style="margin-top:14px"><button class="btn block" id="qz-lgo">Đăng nhập</button></div><div id="qz-lmsg">' + (err ? '<div class="err">' + esc(err) + '</div>' : '') + '</div></div>';
-      var go = function () {
-        var p = $('#qz-lpin').value.trim(); if (!p) return;
-        $('#qz-lgo').disabled = true;
-        api('leaderLogin', { pin: p }).then(function (r) {
-          $('#qz-lgo').disabled = false;
-          if (!r.ok) { $('#qz-lmsg').innerHTML = '<div class="err">' + esc(r.error) + '</div>'; return; }
-          sstore('dgmquiz_lpin', p); self.pin = p; self.me = r; self.shell();
-        });
-      };
-      $('#qz-lgo').onclick = go; $('#qz-lpin').onkeydown = function (e) { if (e.key === 'Enter') go(); };
-    },
-    call: function (action, data) {
-      var self = this;
-      return api(action, Object.assign({ pin: self.pin }, data || {})).then(function (r) {
-        if (r && r.auth === false) { sstore('dgmquiz_lpin', null); self.loginView(r.error); }
-        return r;
+      var self = this, m = H && H.me();
+      self.mounted = true; clearInterval(self.liveT);
+      if (!m || !m.lead) { ROOT_LEAD.innerHTML = '<div class="card empty">Phần này chỉ dành cho người quản lý bài kiểm tra.</div>'; return; }
+      ROOT_LEAD.innerHTML = '<div class="card"><span class="spin"></span> Đang mở phần tạo bài test…</div>';
+      api('leaderLogin').then(function (r) {
+        if (r.ok) { self.me = r; return self.shell(); }
+        if (r.auth === false) { self.mounted = false; return; }
+        ROOT_LEAD.innerHTML = '<div class="card"><div class="err">' + esc(r.error) + '</div><button class="btn" id="qz-lre" style="margin-top:12px">Thử lại</button></div>';
+        $('#qz-lre').onclick = function () { self.render(); };
       });
     },
+    call: function (action, data) { return api(action, data); },
     shell: function () {
       var self = this;
-      var tabs = [['live', '📡 Kỳ test & Live'], ['rank', '🏆 Xếp hạng & nhận xét'], ['stats', '📉 Câu sai nhiều'], ['monthly', '📅 Kết quả theo tháng'], ['training', '🗒️ Ghi nhận training'], ['bank', '📚 Đáp án & giải thích']];
-      ROOT_LEAD.innerHTML = '<div class="ltabs noprint">' + tabs.map(function (t) { return '<button data-v="' + t[0] + '" class="' + (self.view === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('') +
-        '<button data-v="logout" style="margin-left:auto">👤 ' + esc(self.me.leader) + ' · Thoát</button></div><div id="qz-lv"></div>';
-      $$('.ltabs button', ROOT_LEAD).forEach(function (b) {
-        b.onclick = function () {
-          if (b.dataset.v === 'logout') { sstore('dgmquiz_lpin', null); clearInterval(self.liveT); self.pin = null; return self.loginView(); }
-          self.view = b.dataset.v; self.shell();
-        };
-      });
+      var tabs = [['live', '📝 Tạo & theo dõi'], ['rank', '🏆 Xếp hạng & nhận xét'], ['stats', '📉 Câu sai nhiều'], ['monthly', '📅 Điểm theo tháng'], ['training', '🗒️ Ghi nhận training'], ['bank', '📚 Đáp án & giải thích']];
+      ROOT_LEAD.innerHTML = '<div class="ltabs noprint">' + tabs.map(function (t) { return '<button data-v="' + t[0] + '" class="' + (self.view === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('') + '</div><div id="qz-lv"></div>';
+      $$('.ltabs button', ROOT_LEAD).forEach(function (b) { b.onclick = function () { self.view = b.dataset.v; self.shell(); }; });
       clearInterval(self.liveT);
       self['v_' + self.view]();
     },
     el: function () { return $('#qz-lv'); },
 
-    // ── PHIÊN & LIVE ──
+    // ── TẠO BÀI TEST VÀ THEO DÕI ──
     v_live: function () {
-      var self = this;
+      var self = this, c = self.me.config || {}, chua = self.me.noPw || [], d = new Date(), thang = [];
+      for (var i = -1; i < 4; i++) { var m = new Date(d.getFullYear(), d.getMonth() + i, 1); thang.push(m.getFullYear() + '-' + ('0' + (m.getMonth() + 1)).slice(-2)); }
+      var chu = function (m) { return m.slice(5) + '/' + m.slice(0, 4); };
       self.el().innerHTML =
-        '<div class="card noprint"><h2>➕ Tạo kỳ test mới</h2><div class="row">' +
-        '<div><label class="f">Loại</label><select id="ns-type"><option value="DINHKY">Test định kỳ (cả team)</option><option value="PROBATION">Trả bài thử việc</option></select></div>' +
-        '<div><label class="f">Cấp độ đề</label><select id="ns-level"><option value="AUTO">Tự động theo chức danh</option><option value="CO_BAN">Cơ bản (Salesman, Admin, Digital)</option><option value="NANG_CAO">Nâng cao (Sales Rep, Trade Mkt)</option></select></div>' +
-        '<div><label class="f">Đề theo kênh</label><select id="ns-track"><option value="AUTO">Tự động theo kênh của từng nhân viên</option><option value="ALL">Chỉ phần chung (40 câu)</option><option value="GT">Kênh GT</option><option value="MT">Kênh MT</option><option value="HRC">B2B / HoReCa</option><option value="BO">Back Office</option></select></div></div>' +
-        '<div class="row"><div><label class="f">Tên kỳ test</label><input id="ns-name" type="text" placeholder="VD: Test tháng 10/2026"></div>' +
-        '<div><label class="f">Mật khẩu kỳ test (nhân viên nhập để vào làm)</label><input id="ns-code" type="text" maxlength="30" placeholder="VD: T10-2026 · để trống = tạo ngẫu nhiên" style="text-transform:uppercase"></div></div>' +
-        '<div class="row"><div><label class="f">Thời gian (phút)</label><input id="ns-dur" type="number" min="5" max="120" value="' + (self.me.config.DURATION_MIN || 30) + '"></div><div><label class="f">Ngưỡng đạt (%)</label><input id="ns-pass" type="number" min="10" max="100" value="' + (self.me.config.PASS_PCT || 80) + '"></div></div>' +
-        '<label class="chk"><input type="checkbox" id="ns-reveal"> Cho nhân viên xem đáp án &amp; giải thích ngay sau khi nộp</label>' +
-        '<label class="chk"><input type="checkbox" id="ns-retake"> Cho phép làm lại nhiều lần trong phiên (phù hợp Luyện tập)</label>' +
-        '<button class="btn red" id="ns-go">Tạo kỳ test</button><div id="ns-msg"></div></div>' +
+        '<div class="card noprint"><h2>➕ Tạo bài test tháng</h2><div class="muted">Chọn tháng rồi bấm nút đỏ. Nhân viên vào hub là thấy nút Làm bài, không cần nhập mã.</div><div id="ns-dang" style="margin-top:10px"></div>' +
+        '<div class="row"><div><label class="f" for="ns-month">Tháng</label><select id="ns-month">' + thang.map(function (m) { return '<option value="' + m + '">Tháng ' + chu(m) + '</option>'; }).join('') + '</select></div>' +
+        '<div><label class="f" for="ns-name">Tên bài test</label><input id="ns-name" type="text" maxlength="60" autocomplete="off"></div></div>' +
+        '<div class="row"><div><label class="f" for="ns-track">Ai làm bài</label><select id="ns-track"><option value="AUTO">Cả team, đề theo kênh từng người</option><option value="ALL">Cả team, chỉ phần kiến thức chung</option><option value="GT">Chỉ kênh GT</option><option value="MT">Chỉ kênh MT</option><option value="BO">Chỉ Back office</option></select></div>' +
+        '<div><label class="f" for="ns-level">Độ khó</label><select id="ns-level"><option value="AUTO">Theo chức danh từng người</option><option value="CO_BAN">Cơ bản cho tất cả</option><option value="NANG_CAO">Nâng cao cho tất cả</option></select></div></div>' +
+        '<div class="row"><div><label class="f" for="ns-dur">Thời gian (phút)</label><input id="ns-dur" type="number" inputmode="numeric" min="5" max="120" value="' + (Number(c.DURATION_MIN) || 30) + '"></div><div><label class="f" for="ns-pass">Điểm đạt (%)</label><input id="ns-pass" type="number" inputmode="numeric" min="10" max="100" value="' + (Number(c.PASS_PCT) || 80) + '"></div></div>' +
+        '<label class="chk"><input type="checkbox" id="ns-reveal" checked> Cho xem đáp án và giải thích ngay sau khi nộp</label>' +
+        '<label class="chk"><input type="checkbox" id="ns-retake"> Cho làm lại nhiều lần</label>' +
+        '<details class="more"><summary>Trả bài thử việc, hoặc tự đặt mã</summary><div class="row"><div><label class="f" for="ns-type">Loại bài</label><select id="ns-type"><option value="DINHKY">Test tháng: cả team thấy</option><option value="PROBATION">Trả bài thử việc: có mã mới vào được</option></select></div>' +
+        '<div><label class="f" for="ns-code">Mã bài test</label><input id="ns-code" type="text" maxlength="30" autocomplete="off" placeholder="Để trống là tự đặt" style="text-transform:uppercase"></div></div></details>' +
+        '<button class="btn red block" id="ns-go" style="margin-top:14px">Tạo và mở bài test</button><div id="ns-msg"></div>' +
+        (chua.length ? '<div class="tabwarn" style="margin:14px 0 0"><b>' + chua.length + ' người chưa vào hub được</b> vì chưa có mật khẩu Field Report: ' + esc(chua.join(', ')) + '. Nhắc các bạn mở Field Report tạo mật khẩu trước khi test.</div>' : '') + '</div>' +
         '<div id="qz-live"></div>' +
-        '<div class="card"><h2>🗂️ Các kỳ test</h2><div id="qz-sess"><span class="spin"></span></div></div>';
-      (function () { var d = new Date(), mm = ('0' + (d.getMonth() + 1)).slice(-2); $('#ns-name').value = 'Test tháng ' + mm + '/' + d.getFullYear(); $('#ns-code').placeholder = 'VD: T' + mm + '-' + d.getFullYear() + ' · để trống = tạo ngẫu nhiên'; })();
-      $('#ns-type').onchange = function () { var t = this.value; $('#ns-reveal').checked = t !== 'PROBATION'; $('#ns-retake').checked = false; };
-      $('#ns-type').onchange.call($('#ns-type'));
+        '<div class="card"><h2>🗂️ Các bài test đã tạo</h2><div id="qz-sess"><span class="spin"></span></div></div>';
+      var ten = $('#ns-name'), datTen = function () { if (!ten.dataset.tay) ten.value = $('#ns-type').value === 'PROBATION' ? 'Trả bài thử việc' : 'Test tháng ' + chu($('#ns-month').value); };
+      ten.oninput = function () { ten.dataset.tay = ten.value ? '1' : ''; };
+      $('#ns-month').value = thang[1]; datTen();
+      $('#ns-month').onchange = function () { $('#ns-month').dataset.tay = '1'; datTen(); };
+      $('#ns-type').onchange = function () { $('#ns-reveal').checked = this.value !== 'PROBATION'; datTen(); };
       $('#ns-go').onclick = function () {
-        var b = this; b.disabled = true;
-        self.call('createSession', { type: $('#ns-type').value, track: $('#ns-track').value, level: $('#ns-level').value, name: $('#ns-name').value, code: $('#ns-code').value, duration: $('#ns-dur').value, pass: $('#ns-pass').value, reveal: $('#ns-reveal').checked, retake: $('#ns-retake').checked }).then(function (r) {
-          b.disabled = false;
+        var loai = $('#ns-type').value, thg = $('#ns-month').value, co = (self.sessions || []).filter(function (s) { return s.status === 'OPEN' && s.type === 'DINHKY' && s.code.toUpperCase().indexOf('T' + thg) === 0; })[0];
+        if (loai !== 'DINHKY' || !co) return tao(loai);
+        modal('<h2 style="color:var(--qz-navy)">Tháng ' + chu(thg) + ' đã có bài test</h2><p>"' + esc(co.name) + '" đang mở. Tạo thêm một bài nữa cho tháng này?</p>', [{ label: 'Không', cls: 'ghost' }, { label: 'Tạo thêm', cls: 'red' }]).then(function (i) { if (i === 1) tao(loai); });
+      };
+      var tao = function (loai) {
+        var b = $('#ns-go'), o = { type: loai, track: $('#ns-track').value, level: $('#ns-level').value, name: ten.value, month: loai === 'DINHKY' ? $('#ns-month').value : '', code: $('#ns-code').value, duration: $('#ns-dur').value, pass: $('#ns-pass').value, reveal: $('#ns-reveal').checked, retake: $('#ns-retake').checked };
+        b.disabled = true; b.innerHTML = '<span class="spin"></span> Đang tạo…';
+        self.call('createSession', o).then(function (r) {
+          b.disabled = false; b.textContent = 'Tạo và mở bài test';
           if (!r.ok) { $('#ns-msg').innerHTML = '<div class="err">' + esc(r.error) + '</div>'; return; }
-          self.liveCode = r.code; self.loadSessions(); self.openLive(r.code);
+          var tin = tinZalo({ type: loai, name: r.name, code: r.code, duration: r.duration, pass: r.pass, retake: o.retake });
+          $('#ns-msg').innerHTML = '<div class="ok-msg"><b>Đã mở ' + esc(r.name) + '.</b> ' + (loai === 'PROBATION' ? 'Gửi mã <b>' + esc(r.code) + '</b> cho người trả bài.' : 'Gửi tin nhắn dưới đây vào nhóm Zalo để mọi người vào làm.') + '</div>' +
+            '<textarea id="ns-tin" readonly aria-label="Tin nhắn gửi Zalo" style="margin-top:10px;min-height:150px">' + esc(tin) + '</textarea><button class="btn block" id="ns-chep" style="margin-top:8px">📋 Chép tin nhắn</button>';
+          $('#ns-chep').onclick = function () { H.copy($('#ns-tin').value, this); };
+          ten.dataset.tay = ''; $('#ns-code').value = '';
+          self.liveCode = r.code; self.openLive(r.code, true); H.refresh();
+          self.loadSessions().then(function () { var m = $('#ns-msg'); if (m) m.scrollIntoView({ block: 'center' }); });
         });
       };
-      self.loadSessions();
-      if (self.liveCode) self.openLive(self.liveCode);
+      self.loadSessions(thang);
+      if (self.liveCode) self.openLive(self.liveCode, true);
     },
-    loadSessions: function () {
+    /** Đóng bài test, hỏi lại trước khi đóng */
+    dong: function (code, ten, xong) {
       var self = this;
-      self.call('sessions').then(function (r) {
-        var box = $('#qz-sess'); if (!box || !r.ok) return;
+      modal('<h2 style="color:var(--qz-navy)">Đóng "' + esc(ten) + '"?</h2><p>Ai chưa làm sẽ không vào được nữa. Kết quả đã nộp vẫn giữ nguyên. Cần thì mở lại được.</p>', [{ label: 'Không', cls: 'ghost' }, { label: 'Đóng bài test', cls: 'red' }]).then(function (i) {
+        if (i !== 1) return;
+        self.call('setSession', { code: code, status: 'CLOSED' }).then(function (r) { if (!r.ok) return modal('<p>' + esc(r.error) + '</p>', [{ label: 'Đóng' }]); self.loadSessions(); H.refresh(); if (xong) xong(); });
+      });
+    },
+    loadSessions: function (thang) {
+      var self = this;
+      return self.call('sessions').then(function (r) {
+        var box = $('#qz-sess'); if (!box) return;
+        if (!r.ok) { box.innerHTML = '<div class="err">' + esc(r.error) + '</div>'; return; }
         self.sessions = r.sessions;
-        if (!r.sessions.length) { box.innerHTML = '<div class="empty">Chưa có phiên nào. Tạo kỳ test đầu tiên ở trên.</div>'; return; }
-        box.innerHTML = '<div class="tblwrap"><table class="tbl"><thead><tr><th>Mật khẩu</th><th>Tên kỳ</th><th>Loại</th><th>Đề</th><th>Trạng thái</th><th>Đã nộp</th><th>Đạt</th><th>Điểm TB</th><th></th></tr></thead><tbody>' +
+        // Bài test tháng nào còn mở thì hiện ngay trên cùng để Manager đóng
+        var co = {}, mo = r.sessions.filter(function (s) { var k = s.code.toUpperCase(); if (s.status !== 'OPEN' || s.type !== 'DINHKY' || co[k]) return false; return co[k] = 1; }), dang = $('#ns-dang');
+        if (dang) {
+          dang.innerHTML = mo.map(function (s, i) { return '<div class="tabwarn dang"><span>Đang mở: <b>' + esc(s.name) + '</b>, ' + s.done + ' bài đã nộp.</span><button class="btn sm ghost" data-xem="' + i + '">Xem</button><button class="btn sm ghost" data-dong="' + i + '">Đóng</button></div>'; }).join('');
+          $$('button', dang).forEach(function (b) { b.onclick = function () { if (b.dataset.xem) return self.openLive(mo[+b.dataset.xem].code); var s = mo[+b.dataset.dong]; self.dong(s.code, s.name, function () { if (self.liveCode === s.code) self.openLive(s.code, true); }); }; });
+        }
+        // Gợi ý tháng: tháng này, đã có bài test rồi thì tháng sau
+        var ms = $('#ns-month');
+        if (thang && ms && !ms.dataset.tay) {
+          var coBai = function (m) { return r.sessions.some(function (s) { return s.type === 'DINHKY' && (s.code.toUpperCase().indexOf('T' + m) === 0 || s.name.indexOf(m.slice(5) + '/' + m.slice(0, 4)) >= 0); }); };
+          for (var i = 1; i < thang.length; i++) if (!coBai(thang[i])) { ms.value = thang[i]; ms.onchange(); ms.dataset.tay = ''; break; }
+        }
+        if (!r.sessions.length) { box.innerHTML = '<div class="empty">Chưa có bài test nào. Tạo bài đầu tiên ở trên.</div>'; return; }
+        box.innerHTML = '<div class="tblwrap"><table class="tbl"><thead><tr><th>Bài test</th><th>Trạng thái</th><th>Đã nộp</th><th>Đạt</th><th>Điểm TB</th><th>Đề</th><th>Mã</th></tr></thead><tbody>' +
           r.sessions.map(function (s) {
-            return '<tr class="click" data-c="' + esc(s.code) + '"><td><b>' + esc(s.code) + '</b></td><td>' + esc(s.name) + '<div class="muted">' + esc(s.created) + ' · ' + esc(s.by) + '</div></td><td>' + esc(s.typeLabel) + '</td><td>' + esc(s.trackLabel) + '<div class="muted">' + esc(s.levelLabel || '') + '</div></td>' +
-              '<td><span class="badge ' + (s.status === 'OPEN' ? 'pass' : 'none') + '">' + (s.status === 'OPEN' ? 'Đang mở' : 'Đã đóng') + '</span></td><td>' + s.done + '/' + s.count + '</td><td>' + s.passCount + '</td><td class="' + pctClass(s.avg) + '"><b>' + (s.avg == null ? '—' : s.avg + '%') + '</b></td><td><button class="btn sm ghost">Xem</button></td></tr>';
+            return '<tr class="click" data-c="' + esc(s.code) + '"><td><b>' + esc(s.name) + '</b><div class="muted">' + esc(s.typeLabel) + ' · ' + esc(s.created) + '</div></td>' +
+              '<td><span class="badge ' + (s.status === 'OPEN' ? 'pass' : 'none') + '">' + (s.status === 'OPEN' ? 'Đang mở' : 'Đã đóng') + '</span></td><td>' + s.done + '/' + s.count + '</td><td>' + s.passCount + '</td><td class="' + pctClass(s.avg) + '"><b>' + (s.avg == null ? '—' : s.avg + '%') + '</b></td><td>' + esc(s.trackLabel) + '<div class="muted">' + esc(s.levelLabel || '') + '</div></td><td class="muted">' + esc(s.code) + '</td></tr>';
           }).join('') + '</tbody></table></div>';
         $$('tr[data-c]', box).forEach(function (tr) { tr.onclick = function () { self.openLive(tr.dataset.c); }; });
       });
     },
-    openLive: function (code) {
+    openLive: function (code, yen) { // yen: không cuộn trang tới bảng theo dõi
       var self = this;
       self.liveCode = code;
       clearInterval(self.liveT);
@@ -596,14 +601,13 @@
           var order = { IN_PROGRESS: 0, EXPIRED: 1, LATE: 2, SUBMITTED: 2 };
           L.sort(function (a, b) { return (order[a.status] - order[b.status]) || ((b.pct || 0) - (a.pct || 0)) || ((b.answered || 0) - (a.answered || 0)); });
           box.innerHTML = '<div class="card">' +
-            '<div class="bigcode"><div><div style="font-size:12px;opacity:.8;text-transform:uppercase;letter-spacing:.08em">Mật khẩu kỳ test</div><b>' + esc(S.code) + '</b></div>' +
-            '<div style="flex:1;min-width:180px"><div style="font-weight:700">' + esc(S.name) + '</div><div style="font-size:12.5px;opacity:.85">' + esc(TYPE_VI[S.type] || S.type) + ' · Đề: ' + esc(TRACK_VI[S.track] || S.track) + ' · Cấp độ: ' + esc(LEVEL_VI[S.level] || 'Theo chức danh') + ' · ' + S.duration + ' phút · Đạt ≥' + S.pass + '%</div>' +
-            '<div style="font-size:12px;opacity:.7;margin-top:3px">Nhân viên: Training Hub → 📝 Kiểm tra → đăng nhập → Test định kỳ → nhập mật khẩu này</div></div>' +
-            '<div class="noprint" style="display:flex;gap:6px;flex-wrap:wrap">' + (S.status === 'OPEN' ? '<button class="btn sm yellow" id="lv-close">Đóng kỳ test</button>' : '<button class="btn sm yellow" id="lv-open">Mở lại phiên</button>') +
-            '<button class="btn sm ghost" id="lv-stats" style="background:transparent;color:#fff;border-color:rgba(255,255,255,.4)">Phân tích câu sai →</button></div></div>' +
+            '<div class="bigcode"><div style="flex:1;min-width:200px"><div class="nm">' + esc(S.name) + '</div><div style="font-size:12.5px;opacity:.9;margin-top:4px">' + esc(TYPE_VI[S.type] || S.type) + ' · Đề: ' + esc(TRACK_VI[S.track] || S.track) + ' · Độ khó: ' + esc(LEVEL_VI[S.level] || 'Theo chức danh') + ' · ' + S.duration + ' phút · Đạt từ ' + S.pass + '%</div>' +
+            '<div style="font-size:12.5px;opacity:.8;margin-top:3px">Mã: ' + esc(S.code) + (S.type === 'PROBATION' ? ' (người trả bài phải nhập mã này)' : ' (nhân viên không cần nhập)') + '</div></div>' +
+            '<div class="noprint" style="display:flex;gap:6px;flex-wrap:wrap">' + (S.status === 'OPEN' ? '<button class="btn sm yellow" id="lv-close">Đóng bài test</button><button class="btn sm ghost" id="lv-tin" style="background:transparent;color:#fff;border-color:rgba(255,255,255,.4)">📋 Chép tin nhắn Zalo</button>' : '<button class="btn sm yellow" id="lv-open">Mở lại</button>') +
+            '<button class="btn sm ghost" id="lv-stats" style="background:transparent;color:#fff;border-color:rgba(255,255,255,.4)">Phân tích câu sai</button></div></div>' +
             '<div class="tiles"><div class="tile"><b>' + L.length + '</b><span>Đã vào làm</span></div><div class="tile"><b>' + prog.length + '</b><span>Đang làm</span></div><div class="tile"><b>' + done.length + '</b><span>Đã nộp</span></div>' +
             '<div class="tile"><b class="good">' + pass + '</b><span>Đạt</span></div><div class="tile"><b class="' + pctClass(avg) + '">' + (avg == null ? '—' : avg + '%') + '</b><span>Điểm trung bình</span></div><div class="tile"><b>' + (function () { var d = done.map(function (x) { return x.durSec; }).filter(function (v) { return v; }); return d.length ? mmss(d.reduce(function (a, v) { return a + v; }, 0) / d.length) : '—'; })() + '</b><span>Thời gian TB</span></div><div class="tile"><b>' + r.notStarted.length + '</b><span>Chưa vào</span></div></div>' +
-            '<div class="muted">Tự cập nhật mỗi 5 giây · ' + new Date().toLocaleTimeString('vi-VN') + '</div>' +
+            '<div class="muted">' + (S.status === 'OPEN' ? 'Tự cập nhật khi đang mở trang này · ' : '') + new Date().toLocaleTimeString('vi-VN') + '</div>' +
             '<div class="tblwrap" style="margin-top:8px"><table class="tbl"><thead><tr><th>Nhân viên</th><th>Kênh</th><th>Trạng thái</th><th>Tiến độ</th><th>Điểm</th><th>Kết quả</th><th>Rời MH</th><th>Thời gian làm</th></tr></thead><tbody>' +
             (L.length ? L.map(function (x) {
               var stt = x.status === 'IN_PROGRESS' ? '<span class="badge prog">Đang làm · còn ' + mmss(x.remainSec) + '</span>' + (x.lastSeenSec != null && x.lastSeenSec > 60 ? ' <span class="muted">(mất tín hiệu ' + Math.round(x.lastSeenSec / 60) + '′)</span>' : '')
@@ -614,19 +618,21 @@
                 '<td class="' + pctClass(x.pct) + '"><b>' + (x.pct == null ? '' : x.pct + '%') + '</b>' + (x.correct != null ? '<div class="muted">' + x.correct + '/' + x.total + '</div>' : '') + '</td>' +
                 '<td>' + (x.result ? '<span class="badge ' + (x.result === 'ĐẠT' ? 'pass' : 'fail') + '">' + esc(x.result) + '</span>' : '') + '</td>' +
                 '<td' + (x.tabs >= 3 ? ' class="bad"' : '') + '><b>' + (x.tabs || 0) + '</b></td><td>' + (x.durSec != null ? durCell(x.durSec, x.limitSec) : '<span class="muted">Bắt đầu ' + esc(x.start) + '</span>') + '</td></tr>';
-            }).join('') : '<tr><td colspan="8" class="empty">Chưa có ai vào làm. Đọc mã phiên cho team.</td></tr>') + '</tbody></table></div>' +
+            }).join('') : '<tr><td colspan="8" class="empty">Chưa có ai vào làm.</td></tr>') + '</tbody></table></div>' +
             (r.notStarted.length ? '<h3>Chưa vào làm (' + r.notStarted.length + ')</h3><div>' + r.notStarted.map(function (s) { return '<span class="chip" style="margin:3px 4px 3px 0">' + esc(s.name) + ' · ' + esc(CH_VI[s.channel] || s.channel) + '</span>'; }).join('') + '</div>' : '') +
             '</div>';
-          var c = $('#lv-close'), o = $('#lv-open');
-          if (c) c.onclick = function () { self.call('setSession', { code: code, status: 'CLOSED' }).then(function () { draw(); self.loadSessions(); }); };
-          if (o) o.onclick = function () { self.call('setSession', { code: code, status: 'OPEN' }).then(function () { draw(); self.loadSessions(); }); };
+          var c = $('#lv-close'), o = $('#lv-open'), t = $('#lv-tin');
+          if (S.status !== 'OPEN') clearInterval(self.liveT);
+          if (c) c.onclick = function () { self.dong(code, S.name, draw); };
+          if (t) t.onclick = function () { H.copy(tinZalo(S), t); };
+          if (o) o.onclick = function () { self.call('setSession', { code: code, status: 'OPEN' }).then(function () { self.loadSessions(); H.refresh(); self.openLive(code, true); }); };
           $('#lv-stats').onclick = function () { self.statsCode = code; self.view = 'stats'; self.shell(); };
           $$('tr[data-a]', box).forEach(function (tr) { tr.onclick = function () { self.attemptDrawer(tr.dataset.a); }; });
         });
       };
       draw();
-      self.liveT = setInterval(function () { if (document.visibilityState === 'visible') draw(); }, LIVE_MS);
-      var box = $('#qz-live'); if (box) window.scrollTo({ top: box.getBoundingClientRect().top + window.scrollY - 140, behavior: 'smooth' });
+      self.liveT = setInterval(function () { if (document.visibilityState === 'visible' && ROOT_LEAD.offsetParent) draw(); }, LIVE_MS);
+      var box = $('#qz-live'); if (box && !yen) window.scrollTo({ top: box.getBoundingClientRect().top + window.scrollY - 140, behavior: 'smooth' });
     },
 
     attemptDrawer: function (id) {
@@ -650,9 +656,9 @@
         $('#dr-x', d).onclick = function () { d.remove(); };
         $('#dr-lcs', d).onclick = function () { var bt = this; bt.disabled = true; self.call('setComment', { attemptId: id, comment: $('#dr-lc', d).value }).then(function (x) { bt.disabled = false; $('#dr-msg', d).innerHTML = x.ok ? '<div class="ok-msg">Đã lưu nhận xét.</div>' : '<div class="err">' + esc(x.error) + '</div>'; if (x.ok && self.view === 'rank' && self._rankReload) self._rankReload(); }); };
         $('#dr-re', d).onclick = function () {
-          modal('<h2 style="color:var(--qz-navy)">Cho ' + esc(r.name) + ' làm lại?</h2><p>Bài này sẽ bị đánh dấu HỦY (vẫn lưu trên Sheet) và nhân viên được làm lại trong cùng phiên. Phiên phải đang mở.</p>', [{ label: 'Không', cls: 'ghost' }, { label: 'Cho làm lại', cls: 'red' }]).then(function (i) {
+          modal('<h2 style="color:var(--qz-navy)">Cho ' + esc(r.name) + ' làm lại?</h2><p>Bài này bị đánh dấu HỦY (vẫn lưu trên Sheet) và nhân viên được làm lại. Bài test phải đang mở.</p>', [{ label: 'Không', cls: 'ghost' }, { label: 'Cho làm lại', cls: 'red' }]).then(function (i) {
             if (i !== 1) return;
-            self.call('reopenAttempt', { attemptId: id }).then(function (x) { $('#dr-msg', d).innerHTML = x.ok ? '<div class="ok-msg">Đã hủy bài. Nhân viên nhập lại mã phiên để làm lại.</div>' : '<div class="err">' + esc(x.error) + '</div>'; });
+            self.call('reopenAttempt', { attemptId: id }).then(function (x) { $('#dr-msg', d).innerHTML = x.ok ? '<div class="ok-msg">Đã hủy bài. Nhân viên mở lại hub là làm được bài mới.</div>' : '<div class="err">' + esc(x.error) + '</div>'; });
           });
         };
         $('#dr-tr', d).onclick = function () {
@@ -668,8 +674,8 @@
       var self = this;
       var months = []; var d = new Date();
       for (var i = 0; i < 12; i++) { var m = new Date(d.getFullYear(), d.getMonth() - i, 1); months.push(m.getFullYear() + '-' + ('0' + (m.getMonth() + 1)).slice(-2)); }
-      self.el().innerHTML = '<div class="card noprint"><h2>🏆 Xếp hạng &amp; nhận xét</h2><div class="muted">Chọn kỳ test (mặc định kỳ mới nhất) hoặc xem theo tháng (điểm cao nhất của mỗi người, không tính tự luyện). Bấm vào một người để xem bài làm và ghi nhận xét.</div><div class="row">' +
-        '<div><label class="f">Kỳ test</label><select id="rk-code"></select></div><div><label class="f">Hoặc theo tháng</label><select id="rk-month"><option value="">—</option>' + months.map(function (m) { return '<option>' + m + '</option>'; }).join('') + '</select></div></div>' +
+      self.el().innerHTML = '<div class="card noprint"><h2>🏆 Xếp hạng &amp; nhận xét</h2><div class="muted">Chọn bài test (mặc định là bài mới nhất) hoặc xem theo tháng (điểm cao nhất của mỗi người, không tính tự luyện). Bấm vào một người để xem bài làm và ghi nhận xét.</div><div class="row">' +
+        '<div><label class="f">Bài test</label><select id="rk-code"></select></div><div><label class="f">Hoặc theo tháng</label><select id="rk-month"><option value="">—</option>' + months.map(function (m) { return '<option>' + m + '</option>'; }).join('') + '</select></div></div>' +
         '<div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="rk-go">Xem xếp hạng</button><button class="btn ghost" id="rk-print">🖨️ In bảng xếp hạng</button></div></div><div id="rk-out"></div>';
       var fill = function () {
         var list = (self.sessions || []).filter(function (s) { return s.code !== 'TU-LUYEN-TAP'; });
@@ -711,7 +717,7 @@
       var months = []; var d = new Date();
       for (var i = 0; i < 12; i++) { var m = new Date(d.getFullYear(), d.getMonth() - i, 1); months.push(m.getFullYear() + '-' + ('0' + (m.getMonth() + 1)).slice(-2)); }
       self.el().innerHTML = '<div class="card noprint"><h2>📉 Câu hỏi bị sai nhiều nhất</h2><div class="muted">Dùng để chọn nội dung training định kỳ: câu có tỷ lệ đúng thấp = kiến thức team đang hổng.</div><div class="row">' +
-        '<div><label class="f">Theo phiên</label><select id="st-code"><option value="">— Tất cả phiên —</option>' + (self.sessions || []).map(function (s) { return '<option value="' + esc(s.code) + '"' + (self.statsCode === s.code ? ' selected' : '') + '>' + esc(s.code + ' · ' + s.name) + '</option>'; }).join('') + '</select></div>' +
+        '<div><label class="f">Theo bài test</label><select id="st-code"><option value="">— Tất cả —</option>' + (self.sessions || []).map(function (s) { return '<option value="' + esc(s.code) + '"' + (self.statsCode === s.code ? ' selected' : '') + '>' + esc(s.name + ' · ' + s.code) + '</option>'; }).join('') + '</select></div>' +
         '<div><label class="f">Hoặc theo tháng</label><select id="st-month"><option value="">— Tất cả —</option>' + months.map(function (m) { return '<option>' + m + '</option>'; }).join('') + '</select></div>' +
         '<div><label class="f">Cấp độ</label><select id="st-lv"><option value="ALL">Tất cả</option><option value="CO_BAN">Cơ bản</option><option value="NANG_CAO">Nâng cao</option></select></div>' +
         '<div><label class="f">Kênh</label><select id="st-ch"><option value="ALL">Tất cả</option><option value="GT">GT</option><option value="MT">MT</option><option value="HRC">B2B/HoReCa</option><option value="BO">Back Office</option></select></div></div>' +
@@ -751,7 +757,7 @@
       $('#st-code').onchange = function () { if (this.value) $('#st-month').value = ''; };
       $('#st-month').onchange = function () { if (this.value) $('#st-code').value = ''; };
       $('#st-print').onclick = function () { window.print(); };
-      if (!self.sessions || !self.sessions.length) self.call('sessions').then(function (r) { if (r.ok) { self.sessions = r.sessions; var s = $('#st-code'); if (s) s.innerHTML = '<option value="">— Tất cả phiên —</option>' + r.sessions.map(function (x) { return '<option value="' + esc(x.code) + '"' + (self.statsCode === x.code ? ' selected' : '') + '>' + esc(x.code + ' · ' + x.name) + '</option>'; }).join(''); } go(); });
+      if (!self.sessions || !self.sessions.length) self.call('sessions').then(function (r) { if (r.ok) { self.sessions = r.sessions; var s = $('#st-code'); if (s) s.innerHTML = '<option value="">— Tất cả —</option>' + r.sessions.map(function (x) { return '<option value="' + esc(x.code) + '"' + (self.statsCode === x.code ? ' selected' : '') + '>' + esc(x.name + ' · ' + x.code) + '</option>'; }).join(''); } go(); });
       else go();
     },
 
@@ -782,7 +788,7 @@
     },
     history: function (p) {
       var self = this;
-      $('#mo-h').innerHTML = '<div class="card"><h2>🧾 ' + esc(p.name) + ' — lịch sử làm bài</h2><div class="tblwrap"><table class="tbl"><thead><tr><th>Ngày</th><th>Phiên</th><th>Loại</th><th>Cấp độ</th><th>Điểm</th><th>Thời gian làm</th><th>Kết quả</th><th>Theo chủ đề</th><th>Rời MH</th></tr></thead><tbody>' +
+      $('#mo-h').innerHTML = '<div class="card"><h2>🧾 ' + esc(p.name) + ': lịch sử làm bài</h2><div class="tblwrap"><table class="tbl"><thead><tr><th>Ngày</th><th>Mã bài</th><th>Loại</th><th>Cấp độ</th><th>Điểm</th><th>Thời gian làm</th><th>Kết quả</th><th>Theo chủ đề</th><th>Rời MH</th></tr></thead><tbody>' +
         p.history.map(function (h) { return '<tr class="click" data-a="' + esc(h.attemptId) + '"><td>' + esc(h.date) + '</td><td>' + esc(h.code) + '</td><td>' + esc(h.typeLabel) + '</td><td>' + esc(h.level || '') + '</td><td class="' + pctClass(h.pct) + '"><b>' + h.pct + '%</b> <span class="muted">' + h.correct + '/' + h.total + '</span></td><td>' + durCell(h.durSec, h.limitSec) + '</td><td><span class="badge ' + (h.result === 'ĐẠT' ? 'pass' : 'fail') + '">' + esc(h.result) + '</span></td><td class="muted">' + esc(h.topics) + '</td><td>' + h.tabs + '</td></tr>'; }).join('') +
         '</tbody></table></div></div>';
       $$('tr[data-a]', $('#mo-h')).forEach(function (tr) { tr.onclick = function () { self.attemptDrawer(tr.dataset.a); }; });
@@ -802,14 +808,14 @@
         '<label class="f">Người tham dự</label><div class="pill-sel" id="tr-att"><span class="spin"></span></div>' +
         '<label class="f">Nội dung đã training *</label><textarea id="tr-content">' + esc(pf.content || '') + '</textarea>' +
         '<label class="f">Ghi nhận / kết quả</label><textarea id="tr-result" placeholder="Team đã nắm được gì, ai cần kèm thêm…"></textarea>' +
-        '<label class="f">Việc tiếp theo</label><input type="text" id="tr-next" placeholder="VD: Kiểm tra lại bằng phiên Luyện tập">' +
-        '<div class="row"><div><label class="f">Ngày kiểm tra lại</label><input type="date" id="tr-rc" value="' + isoRc + '"></div><div><label class="f">Phiên kiểm tra liên quan</label><input type="text" id="tr-sess" value="' + esc(pf.sessionCode || '') + '"></div></div>' +
+        '<label class="f">Việc tiếp theo</label><input type="text" id="tr-next" placeholder="VD: Cho làm lại bài test sau 2 tuần">' +
+        '<div class="row"><div><label class="f">Ngày kiểm tra lại</label><input type="date" id="tr-rc" value="' + isoRc + '"></div><div><label class="f">Mã bài test liên quan</label><input type="text" id="tr-sess" value="' + esc(pf.sessionCode || '') + '"></div></div>' +
         '<div style="margin-top:14px"><button class="btn red" id="tr-save">Lưu ghi nhận</button></div><div id="tr-msg"></div></div>' +
         '<div class="card"><h2>📜 Lịch sử training</h2><div id="tr-list"><span class="spin"></span></div></div>';
       api('init').then(function (r) {
         var box = $('#tr-att'); if (!box) return;
         var pre = pf.attendees || [];
-        box.innerHTML = (r.staff || []).map(function (s) { return '<label><input type="checkbox" value="' + esc(s.name) + '"' + (pre.indexOf(s.name) >= 0 ? ' checked' : '') + '> ' + esc(s.name) + '</label>'; }).join('') || '<span class="muted">—</span>';
+        box.innerHTML = (r.people || r.staff || []).map(function (s) { return '<label><input type="checkbox" value="' + esc(s.name) + '"' + (pre.indexOf(s.name) >= 0 ? ' checked' : '') + '> ' + esc(s.name) + '</label>'; }).join('') || '<span class="muted">—</span>';
       });
       $('#tr-save').onclick = function () {
         var b = this;
@@ -872,6 +878,6 @@
     }
   };
 
-  window.DGMQuiz = { Take: Take, Leader: Leader, setApi: function (u) { QUIZ_API = u; } };
+  window.DGMQuiz = { Take: Take, Leader: Leader, open: open };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
 })();
