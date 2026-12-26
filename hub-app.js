@@ -1,10 +1,15 @@
 /*!
  * DGM TRAINING HUB: đăng nhập và dữ liệu 2026 (hub-app.js)
- * Phiên bản 1.0 (25/12/2026), đi cùng hub v4.0 và máy chủ Quiz.gs 5.0
+ * Phiên bản 1.2 (25/12/2026), đi cùng hub v4.2 và máy chủ Quiz.gs 5.1
+ * Thay đổi so với 1.0:
+ *  - Bỏ dòng nhắc tạo bài test ở đầu trang của Manager. Dòng ở đầu trang chỉ hiện với người còn bài test đang mở phải làm.
+ *  - Hub đang mở mà có bài test mới thì tự hiện: hỏi máy chủ khi quay lại trang và mỗi phút một lần.
+ *  - Chỉ báo "chưa có bài test" khi vừa hỏi máy chủ xong, không dựa vào bản lưu cũ trên máy.
+ *  - Manager làm bài như mọi người, ở tab Kiểm tra.
  * Có gì:
  *  1. Đăng nhập: chọn tên, nhập đúng mật khẩu đã tạo ở Field Report. Máy nhớ trong 30 ngày.
  *  2. Nhóm "Dữ liệu 2026": danh mục và giá, điểm bán theo vùng, hồ sơ công bố.
- *  3. Dòng nhắc bài test tháng ở đầu trang. Manager đăng nhập xong là tới chỗ tạo bài test.
+ *  3. Dòng báo bài test đang mở, chỉ người chưa làm mới thấy. Manager đăng nhập xong là tới chỗ tạo bài test.
  *  4. Dữ liệu chỉ tải về sau khi đăng nhập, lưu tạm trên máy, xóa khi bấm Đăng xuất.
  * File này công khai trên GitHub: không ghi giá, tên khách hàng hay mật khẩu vào đây.
  */
@@ -15,7 +20,7 @@
   // Link Web App của Quiz.gs (Deploy > Web app, kết thúc bằng /exec). quiz.js dùng chung link này.
   var API = window.DGM_QUIZ_API || 'https://script.google.com/macros/s/AKfycbwhcJp90kcx5yIcF1m6bpzVWsiXBLT7nGZoB4dpmq7ZWb26vrYIxZXaUIkoCrzjU1LcXw/exec';
   var FIELD = 'https://dgm-vietnam.github.io/fieldreport/';
-  var BAN = 'v4.0';
+  var BAN = 'v4.2';
   var CHO = 60000;        // máy chủ không trả lời sau 60 giây thì báo lỗi
   var MOI = 50;           // số điểm bán hiện mỗi lần
   window.DGM_QUIZ_API = API;
@@ -51,7 +56,7 @@
   }
 
   // ════════ GỌI MÁY CHỦ ════════
-  var S = { ve: null, d: null, luc: 0, loi: '', dang: null, vao: '', khiVao: [], khiCo: [], kho: null };
+  var S = { ve: null, d: null, luc: 0, loi: '', dang: null, vao: '', khiVao: [], khiCo: [], khiMo: [], kho: null, moLuc: 0, hoi: null, loiMo: 0, mayCu: 0 };
   function toi() { return S.ve ? S.ve.me : null; }
   function call(viec, dl) {
     var b = { action: viec }, k, gui, dong; for (k in dl || {}) b[k] = dl[k];
@@ -238,7 +243,8 @@
     nutTen();
     if (dauTien) goi(S.khiVao);
     if (typeof fixSticky === 'function') fixSticky();
-    tai(); goi(S.khiCo);
+    tai(); if (S.d) kiem(1); // hỏi riêng bài test cho nhanh, danh mục tải về sau
+    goi(S.khiCo);
     if (ls('moi')) { ls('moi', null); if (m.mgr) moTest('leader'); }
   }
   /** Mở tab Kiểm tra. trang: 'take' làm bài, 'leader' tạo và quản lý bài test */
@@ -250,18 +256,59 @@
   // ════════ TẢI DỮ LIỆU ════════
   function tai(ep) {
     if (S.dang) return S.dang;
+    var t = Date.now();
     S.dang = call('hubData', ep ? { force: 1 } : {}).then(function (r) {
       S.dang = null;
       if (!S.ve) return r;
-      if (r.ok) { S.loi = ''; S.d = r; S.luc = Date.now(); S.ve.me = r.me; ls('ve', S.ve); ls('data', { ma: r.me.ma, at: S.luc, d: r }); }
-      else S.loi = r.error || 'Chưa tải được dữ liệu.';
+      S.loiMo = r.ok ? 0 : 1;
+      if (r.ok) {
+        if (S.d && t < S.moLuc) r.open = S.d.open; else { S.moLuc = t; r.open = xep(r.open); } // trong lúc chờ đã hỏi riêng bài test thì giữ kết quả mới hơn
+        S.loi = ''; S.d = r; S.luc = Date.now(); S.ve.me = r.me; ls('ve', S.ve); luu();
+      } else S.loi = r.error || 'Chưa tải được dữ liệu.';
       goi(S.khiCo); return r;
     });
     return S.dang;
   }
+  function luu() { ls('data', { ma: toi().ma, at: S.luc, d: S.d }); }
   function taiHet() { S.kho = null; ls('diem', null); return tai(true).then(function (r) { if (r.ok && trangDang() === 'm-d-store') taiDiem(); return r; }); }
-  // Mở lại app sau hơn 30 phút thì lấy số mới
-  D.addEventListener('visibilitychange', function () { if (!D.hidden && S.ve && S.luc && Date.now() - S.luc > 18e5) tai(); });
+
+  // ════════ HỎI BÀI TEST ĐANG MỞ ════════
+  /** Vừa hỏi máy chủ trong 5 phút thì mới dám nói "chưa có bài test", lâu hơn thì coi như chưa biết */
+  function chac() { return S.moLuc > 0 && Date.now() - S.moLuc < 3e5; }
+  function hong() { return !!S.loiMo && !S.hoi && !S.dang; }
+  /** Hỏi nhanh có bài test nào vừa mở hoặc vừa đóng. ngay: vừa tự tạo, đóng hoặc nộp bài nên hỏi lại liền */
+  function kiem(ngay) {
+    if (!S.ve) return Promise.resolve();
+    if (!S.d || S.mayCu) return ngay || !S.d || Date.now() - S.luc > 3e5 ? tai() : Promise.resolve();
+    if (!ngay && (S.hoi || S.dang)) return S.hoi || S.dang;
+    var t = Date.now(), h = S.hoi = call('hubOpen').then(function (r) {
+      if (S.hoi === h) S.hoi = null;
+      if (!S.ve || !S.d) return r;
+      if (!r.ok && /Unknown action/i.test(r.error || '')) { S.mayCu = 1; return tai(); } // máy chủ còn bản 5.0: tải hết như trước
+      S.loiMo = r.ok ? 0 : 1;
+      if (r.ok && t >= S.moLuc) { S.moLuc = t; r.open = xep(r.open); if (JSON.stringify(r.open) !== JSON.stringify(S.d.open)) { S.d.open = r.open; luu(); } }
+      goi(S.khiMo); return r;
+    });
+    if (!chac()) goi(S.khiMo); // hiện "Đang xem" trong lúc chờ
+    return h;
+  }
+  /** Bài đang làm dở lên đầu, bài đã nộp xuống cuối */
+  function xep(ds) {
+    var u = { doing: 0, late: 1, done: 3 };
+    return (ds || []).map(function (o, i) { return [u[o.st] === undefined ? 2 : u[o.st], i, o]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (x) { return x[2]; });
+  }
+  /** Vừa bắt đầu làm bài trên máy này: ghi nhận luôn, không cần hỏi máy chủ */
+  function danhDau(ma, st) { if (!S.d) return; (S.d.open || []).forEach(function (o) { if (o.code === ma) o.st = st; }); S.d.open = xep(S.d.open); luu(); goi(S.khiMo); }
+  /** Quay lại trang, hoặc mỗi phút khi đang mở trang. Danh mục cũ hơn 30 phút thì tải lại luôn. Đang làm bài thì thôi */
+  function quayLai() {
+    if (D.hidden || !S.ve || S.hoi || $('#qz-timer')) return;
+    var cu = S.luc && Date.now() - S.luc > 18e5; if (cu) tai();
+    if (Date.now() - S.moLuc > 5000) kiem(cu);
+  }
+  D.addEventListener('visibilitychange', quayLai);
+  window.addEventListener('focus', quayLai); window.addEventListener('online', quayLai);
+  window.addEventListener('pageshow', function (e) { if (e.persisted) quayLai(); });
+  setInterval(quayLai, 60000);
 
   // ════════ NÚT TÊN VÀ MENU ════════
   function nutTen() {
@@ -291,24 +338,20 @@
   function trangDang() { var x = $('.module.active'); return x ? x.id : ''; }
   function nhac() {
     var c = $('.content'), h = $('#hubNt'), m = toi(); if (!c || !m) return;
+    // Chỉ hiện với người còn bài test đang mở phải làm. Manager không có dòng này, xem ở tab Kiểm tra
+    var ds = m.mgr || !S.d || /^m-quiz/.test(trangDang()) ? [] : (S.d.open || []).filter(function (o) { return o.st !== 'done'; }).slice(0, 2);
+    if (!ds.length) { if (h) h.parentNode.removeChild(h); return; }
     if (!h) { h = D.createElement('div'); h.id = 'hubNt'; c.insertBefore(h, c.firstChild); }
-    h.innerHTML = '';
-    if (!S.d || /^m-quiz/.test(trangDang())) return;
-    var ds = S.d.open || [], dong = function (chu, nut) {
-      var x = D.createElement('div'); x.className = 'hub-nt'; x.innerHTML = '<p>📝 ' + chu + '</p>';
-      nut.forEach(function (n) { var b = D.createElement('button'); b.type = 'button'; b.className = 'hub-b' + (n[2] ? ' nhe' : ''); b.textContent = n[0]; b.onclick = function () { moTest(n[1]); }; x.appendChild(b); });
-      h.appendChild(x);
-    };
-    if (m.mgr) {
-      if (ds.length) dong(ds.map(function (o) { return '<b>' + esc(o.name) + '</b>'; }).join(', ') + T(' đang mở cho team.', ' is open for the team.'), [[T('Xem ai đã làm', 'See results'), 'leader']]);
-      else dong(T('Chưa có bài test tháng nào đang mở.', 'No monthly test is open.'), [[T('Tạo bài test tháng', 'Create a monthly test'), 'leader']]);
-      return;
-    }
-    ds.filter(function (o) { return o.st !== 'done'; }).slice(0, 2).forEach(function (o) {
-      if (o.st === 'doing') dong('<b>' + esc(o.name) + '</b>' + T(': bạn đang làm dở, đồng hồ vẫn chạy.', ': in progress, the clock is running.'), [[T('Làm tiếp', 'Continue'), 'take']]);
-      else if (o.st === 'late') dong('<b>' + esc(o.name) + '</b>' + T(': đã hết giờ mà bài chưa được nộp.', ': time is up but not submitted.'), [[T('Nộp bài', 'Submit'), 'take']]);
-      else dong('<b>' + esc(o.name) + '</b>' + T(' đang mở. Thời gian ' + o.dur + ' phút, đạt từ ' + o.pass + '%.', ' is open. ' + o.dur + ' minutes, pass from ' + o.pass + '%.'), [[T('Làm bài', 'Take the test'), 'take']]);
-    });
+    var ky = JSON.stringify([ds, en()]); if (h.getAttribute('data-ky') === ky) return; // không có gì khác thì để yên
+    h.setAttribute('data-ky', ky);
+    h.innerHTML = ds.map(function (o) {
+      var chu, nut;
+      if (o.st === 'doing') { chu = T(': bạn đang làm dở, đồng hồ vẫn chạy.', ': in progress, the clock is running.'); nut = T('Làm tiếp', 'Continue'); }
+      else if (o.st === 'late') { chu = T(': đã hết giờ mà bài chưa được nộp.', ': time is up but not submitted.'); nut = T('Nộp bài', 'Submit'); }
+      else { chu = T(' đang mở. Thời gian ' + o.dur + ' phút, đạt từ ' + o.pass + '%.' + (o.pw ? ' Cần mật khẩu bài test.' : ''), ' is open. ' + o.dur + ' minutes, pass from ' + o.pass + '%.' + (o.pw ? ' Test password required.' : '')); nut = T('Làm bài', 'Take the test'); }
+      return '<div class="hub-nt"><p>📝 <b>' + esc(o.name) + '</b>' + chu + '</p><button type="button" class="hub-b">' + nut + '</button></div>';
+    }).join('');
+    $$('button', h).forEach(function (b) { b.onclick = function () { moTest('take'); }; });
   }
 
   // ════════ PHẦN CHUNG CỦA 3 TRANG DỮ LIỆU ════════
@@ -494,14 +537,18 @@
     if (o && $('#' + o[0])) { $('#' + o[0]).focus(); try { $('#' + o[0]).setSelectionRange(o[1], o[1]); } catch (e) { } }
     if (Math.abs(window.pageYOffset - y) > 2) window.scrollTo(0, y);
   }
-  S.khiCo.push(veLai);
+  S.khiCo.push(veLai); S.khiMo.push(nhac);
 
   window.DGMHub = {
     me: toi, data: function () { return S.d; }, call: call, refresh: tai, logout: dangXuat, off: off, copy: chep, page: mTrang, lang: function () { if (S.ve) veLai(); },
     /** f chạy khi có người đăng nhập (chạy ngay nếu đã vào rồi) */
     onReady: function (f) { S.khiVao.push(f); if (S.vao) f(S.d); },
     /** f chạy mỗi khi có dữ liệu mới */
-    onData: function (f) { S.khiCo.push(f); if (S.vao && S.d) f(S.d); }
+    onData: function (f) { S.khiCo.push(f); if (S.vao && S.d) f(S.d); },
+    /** f chạy sau mỗi lần hỏi lại danh sách bài test đang mở */
+    onOpen: function (f) { S.khiMo.push(f); },
+    /** check(1): hỏi lại ngay. sure(): danh sách vừa hỏi, tin được. failed(): hỏi không được. mark(mã, tình trạng): ghi nhận trên máy */
+    check: kiem, sure: chac, failed: hong, mark: danhDau
   };
 
   // ════════ KHỞI ĐỘNG ════════

@@ -6,8 +6,14 @@
 <meta name="robots" content="noindex,nofollow"/>
 <title>Ayam Brand™ – Sales Training Hub | DGM</title>
 <!--
-  DGM SALES TRAINING HUB – v4.0 (25/12/2026)
-  Thay đổi so với v3.7:
+  DGM SALES TRAINING HUB – v4.2 (25/12/2026)
+  Thay đổi so với v4.0:
+  1. Bài test tháng có mật khẩu: người quản lý đặt lúc tạo, cả team thấy bài ngay và nhập mật khẩu để làm.
+  2. Manager làm bài test như mọi người. Bỏ dòng nhắc tạo bài test ở đầu mọi trang.
+  3. Đang mở hub mà có bài test mới thì tự hiện, không phải tải lại trang.
+  4. Lên bản mới thì trình duyệt lấy luôn file mới (đuôi ?v= ở 3 dòng script cuối trang, mỗi lần đổi bản phải sửa theo).
+
+  v4.0 (25/12/2026), thay đổi so với v3.7:
   1. Vào hub bằng tên và mật khẩu đã tạo ở Field Report (đi cùng hub-app.js).
   2. Thêm nhóm "Dữ liệu 2026": danh mục và giá, điểm bán theo vùng, hồ sơ công bố. Số liệu lấy từ máy chủ sau khi đăng nhập, không ghi trong file này.
   3. Đầu trang nhắc bài test đang mở, bấm Làm bài là vào, không cần nhập mã.
@@ -1097,7 +1103,7 @@ setTimeout(function(){ if(!window.DGMHub) document.getElementById('hubGate').inn
     <h1>Sales Training Hub <span>Denis G.M. Company Limited · Internal Use Only</span></h1>
   </div>
   <div class="topbar-right">
-    <span class="v-badge">v4.0</span>
+    <span class="v-badge">v4.2</span>
     <div class="lang-toggle">
       <button id="btn-vi" class="active" onclick="setLang('vi')">VI</button>
       <button id="btn-en" onclick="setLang('en')">EN</button>
@@ -5584,9 +5590,9 @@ const TD_DEMO=[
 
 
 
-<script src="hub-app.js"></script>
-<script src="hub-master.js"></script>
-<script src="quiz/quiz.js"></script>
+<script src="hub-app.js?v=4.2"></script>
+<script src="hub-master.js?v=4.2"></script>
+<script src="quiz/quiz.js?v=4.2"></script>
 
 <script>
 // ═════════ HUB: chặn autofill ô tìm kiếm + nhớ vị trí khi refresh ═════════
