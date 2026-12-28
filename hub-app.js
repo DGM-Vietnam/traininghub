@@ -1,7 +1,8 @@
 /*!
  * DGM TRAINING HUB: đăng nhập và dữ liệu 2026 (hub-app.js)
- * Phiên bản 1.2 (25/12/2026), đi cùng hub v4.2 và máy chủ Quiz.gs 5.1
- * Thay đổi so với 1.0:
+ * Phiên bản 1.3 (28/12/2026), đi cùng hub v4.3 và máy chủ Quiz.gs 5.1
+ * Thay đổi so với 1.2: cài hub ra màn hình chính (nút ở màn hình đăng nhập, đầu trang, menu tên).
+ * Thay đổi của 1.2 so với 1.0:
  *  - Bỏ dòng nhắc tạo bài test ở đầu trang của Manager. Dòng ở đầu trang chỉ hiện với người còn bài test đang mở phải làm.
  *  - Hub đang mở mà có bài test mới thì tự hiện: hỏi máy chủ khi quay lại trang và mỗi phút một lần.
  *  - Chỉ báo "chưa có bài test" khi vừa hỏi máy chủ xong, không dựa vào bản lưu cũ trên máy.
@@ -20,7 +21,7 @@
   // Link Web App của Quiz.gs (Deploy > Web app, kết thúc bằng /exec). quiz.js dùng chung link này.
   var API = window.DGM_QUIZ_API || 'https://script.google.com/macros/s/AKfycbwhcJp90kcx5yIcF1m6bpzVWsiXBLT7nGZoB4dpmq7ZWb26vrYIxZXaUIkoCrzjU1LcXw/exec';
   var FIELD = 'https://dgm-vietnam.github.io/fieldreport/';
-  var BAN = 'v4.2';
+  var BAN = 'v4.3';
   var CHO = 60000;        // máy chủ không trả lời sau 60 giây thì báo lỗi
   var MOI = 50;           // số điểm bán hiện mỗi lần
   window.DGM_QUIZ_API = API;
@@ -107,6 +108,12 @@
     '.hub-nt p{margin:0;flex:1 1 210px}.hub-nt b{color:#1B3A57}',
     '.hub-b{border:0;border-radius:10px;background:var(--red,#C8102E);color:#fff;font:700 14px/1.3 "Segoe UI",Arial,sans-serif;padding:11px 16px;cursor:pointer;min-height:42px}',
     '.hub-b.nhe{background:#fff;color:#1B3A57;border:1.5px solid #d8d3c4}.hub-b[disabled]{opacity:.6}',
+    // cài ra màn hình chính
+    '.hub-ov{position:fixed;top:0;right:0;bottom:0;left:0;z-index:500;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px}',
+    '.hub-ov>div{background:#fff;color:#3E4A59;border-radius:14px;padding:18px;width:100%;max-width:420px;max-height:92vh;overflow:auto;font:15px/1.5 "Segoe UI",Arial,sans-serif;box-sizing:border-box}',
+    '.hub-ov h2{font-size:18px;margin:0 0 10px;color:#1B3A57}.hub-ov ol{margin:0 0 14px;padding-left:22px}.hub-ov li{margin:0 0 8px}.hub-ov p{margin:0 0 12px;font-size:14px;color:#5f6b7a}',
+    '.hub-ov .hub-b{display:block;width:100%;margin:8px 0 0;text-align:center;text-decoration:none;box-sizing:border-box;min-height:46px;line-height:22px}',
+    '@media(max-width:640px){#hubCai p{flex-basis:100%}}.hg-cai{background:#19191c;border:1px solid #FFBC18;border-radius:10px;padding:13px 15px;margin:0 0 18px;font-size:15px}.hg-cai p{margin:3px 0 10px;color:#b9b9c0;font-size:14px}.hg-cai button{min-height:44px;border-radius:10px;font:inherit;font-weight:700;padding:9px 16px;margin-right:8px;cursor:pointer;border:1px solid #55555d;background:none;color:#fff}.hg-cai button:first-of-type{background:#C8102E;border-color:#C8102E}',
     // trang dữ liệu
     '.dp-note{font-size:13.5px;color:#5f6b7a;margin:0 0 12px;line-height:1.55}',
     '.dp-seg{display:flex;gap:8px;margin:0 0 12px;flex-wrap:wrap}',
@@ -150,8 +157,8 @@
   function cong(bao) {
     khoa(true); dongMenu(); window.scrollTo(0, 0);
     G.innerHTML = '<div class="hg"><img class="hg-logo" src="' + GOC + 'img/logo-ayam.png" alt="Ayam Brand"><h1>Sales Training Hub</h1>' +
-      (bao ? '<div class="hg-warn" role="alert">' + esc(bao) + '</div>' : '') + '<div id="hgB"></div><p class="hg-foot">Denis G.M. · Chỉ dùng nội bộ · ' + BAN + '</p></div>';
-    L.ds = L.ds || ls('ten'); L.chon = null;
+      (bao ? '<div class="hg-warn" role="alert">' + esc(bao) + '</div>' : '') + '<div id="hgI"></div><div id="hgB"></div><p class="hg-foot">Denis G.M. · Chỉ dùng nội bộ · ' + BAN + '</p></div>';
+    moiCai(); L.ds = L.ds || ls('ten'); L.chon = null;
     var quen = ls('ma'); // người dùng máy này lần trước; chưa có thì lấy tên đang dùng ở Field Report trên cùng máy
     if (!quen) { try { quen = JSON.parse(localStorage.getItem('fr_me')); } catch (e) { } }
     var tim = function () { L.chon = (L.ds || []).filter(function (x) { return x.ma === quen || x.n === quen; })[0] || null; };
@@ -323,16 +330,75 @@
     x.innerHTML = '<b>' + esc(m.n) + '</b><small>' + esc(chucDanh(m)) + '</small><small>' + (S.d ? T('Dữ liệu lúc ', 'Data at ') + esc(ngay(S.d.at)) : T('Chưa tải được dữ liệu', 'No data yet')) + '</small>' +
       '<div style="height:9px"></div><button type="button" data-v="tai">🔄 ' + T('Tải lại dữ liệu', 'Refresh data') + '</button>' +
       '<a href="' + FIELD + '" target="_blank" rel="noopener">📱 ' + T('Mở Field Report', 'Open Field Report') + '</a><a href="' + FIELD + 'dashboard.html" target="_blank" rel="noopener">📊 ' + T('Mở Dashboard', 'Open Dashboard') + '</a>' +
+      (caiDuoc() ? '<button type="button" data-v="cai">📲 ' + T('Cài hub thành app', 'Install as an app') + '</button>' : '') +
       '<button type="button" class="do" data-v="ra">' + T('Đăng xuất', 'Log out') + '</button><small>' + T('Đổi mật khẩu thì làm ở Field Report. ', 'Change your password in Field Report. ') + 'Hub ' + BAN + '</small>';
     x.onclick = function (e) {
       e.stopPropagation(); var v = e.target.getAttribute('data-v'), n = e.target;
       if (v === 'ra') return dangXuat();
+      if (v === 'cai') { dongMenu(); return cai(); }
       if (v === 'tai') { n.disabled = true; n.textContent = T('Đang tải…', 'Loading…'); taiHet().then(function (r) { n.textContent = r.ok ? T('Đã có số mới', 'Up to date') : r.error; setTimeout(dongMenu, r.ok ? 900 : 3000); }); }
     };
     D.body.appendChild(x);
   }
   D.addEventListener('click', dongMenu);
   D.addEventListener('keydown', function (e) { if (e.key === 'Escape') dongMenu(); });
+
+  // ════════ CÀI HUB RA MÀN HÌNH CHÍNH ════════
+  // Android, máy tính: app cài xong dùng chung bộ nhớ với trình duyệt nên vẫn đăng nhập.
+  // iPhone: app ngoài màn hình có bộ nhớ riêng, đăng nhập lại một lần bằng mật khẩu Field Report. Hub không gắn máy nên không phải xin duyệt.
+  var CAI = null; // lời mời cài mà Chrome, Edge gửi cho trang
+  function laIos() { return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
+  function laAnd() { return /Android/.test(navigator.userAgent); }
+  function laApp() { return navigator.standalone === true || !!(window.matchMedia && (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: minimal-ui)').matches)); }
+  function trinhDuyet() { var u = navigator.userAgent; return /Zalo/i.test(u) ? 'Zalo' : /FBAN|FBAV/.test(u) ? 'Facebook' : /Edg(A|iOS)?\//.test(u) ? 'Edge' : /SamsungBrowser/.test(u) ? 'Samsung Internet' : /coc_coc/i.test(u) ? 'Cốc Cốc' : /MiuiBrowser|HeyTapBrowser|OppoBrowser|VivoBrowser|HuaweiBrowser/i.test(u) ? 'Trình duyệt của máy' : /OPR\/|OPT\//.test(u) ? 'Opera' : /Firefox|FxiOS/.test(u) ? 'Firefox' : /; wv\)/.test(u) ? 'App khác' : 'Chrome'; }
+  function trongApp() { return /^(Zalo|Facebook|App khác)$/.test(trinhDuyet()); }
+  function caiDuoc() { return !laApp() && (laIos() || laAnd() || !!CAI); }
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); CAI = e; ls('cai', null); moiCai(); });
+  window.addEventListener('appinstalled', function () { CAI = null; ls('cai', 1); moiCai(); bang(T('Đã cài xong', 'Installed'), '<p>' + T('Từ nay mở hub bằng biểu tượng <b>Training Hub</b> ngoài màn hình.', 'Open the hub from the <b>Training Hub</b> icon from now on.') + '</p>'); });
+  /** Ô mời cài, chỉ trên điện thoại: ở màn hình đăng nhập và đầu các trang, không hiện ở tab Kiểm tra. Bấm Để sau thì ẩn 30 ngày */
+  function moiCai() {
+    var c = S.ve ? $('.content') : null, x = $('#hubCai'), g = $('#hgI'), hien = !laApp() && (laIos() || laAnd()) && !ls('cai') && !(ls('caiSau') > Date.now());
+    var gan = function (r) { var b = $$('button', r); if (b.length) { b[0].onclick = cai; b[1].onclick = function () { ls('caiSau', Date.now() + 30 * 864e5); moiCai(); }; } };
+    if (g) { g.innerHTML = hien && !S.ve ? '<div class="hg-cai"><b>Cài hub ra màn hình chính</b><p>Mở như app thường, không còn thanh địa chỉ web.' + (laIos() ? ' Trên iPhone nên cài trước rồi mới đăng nhập.' : '') + '</p><button type="button">Cài app</button><button type="button">Để sau</button></div>' : ''; gan(g); }
+    if (!c || !hien || /^m-quiz/.test(trangDang())) { if (x) x.parentNode.removeChild(x); return; }
+    if (x && x.getAttribute('data-en') === String(en())) return;
+    if (!x) { x = D.createElement('div'); x.id = 'hubCai'; x.className = 'hub-nt'; var nt = $('#hubNt'); c.insertBefore(x, nt ? nt.nextSibling : c.firstChild); }
+    x.setAttribute('data-en', String(en()));
+    x.innerHTML = '<p>📲 <b>' + T('Cài hub ra màn hình chính', 'Install the hub') + '</b>' + T(': mở như app thường, không còn thanh địa chỉ web.', ': opens like an app, without the address bar.') + '</p><button type="button" class="hub-b">' + T('Cài app', 'Install') + '</button><button type="button" class="hub-b nhe">' + T('Để sau', 'Later') + '</button>';
+    gan(x);
+  }
+  function cai() {
+    if (!CAI) return huongDanCai();
+    var e = CAI; CAI = null; e.prompt();
+    e.userChoice.then(function (r) { if (r && r.outcome === 'accepted') ls('cai', 1); moiCai(); });
+  }
+  function bang(ten, noiDung) {
+    var x = $('.hub-ov'); if (x) x.parentNode.removeChild(x);
+    x = D.createElement('div'); x.className = 'hub-ov'; x.innerHTML = '<div role="dialog" aria-modal="true"><h2>' + ten + '</h2>' + noiDung + '<button type="button" class="hub-b nhe" data-dong="1">' + T('Đóng', 'Close') + '</button></div>';
+    x.onclick = function (e) { if (e.target === x || e.target.getAttribute('data-dong')) x.parentNode.removeChild(x); };
+    (S.ve ? D.body : G).appendChild(x); $('[data-dong]', x).focus(); return x;
+  }
+  function huongDanCai() {
+    var i = laIos(), b = trinhDuyet(), link = GOC || location.href.split('#')[0], ten, h;
+    var ol = function (l) { return '<ol>' + l.map(function (y) { return '<li>' + y + '</li>'; }).join('') + '</ol>'; };
+    var chr = '<a class="hub-b" href="intent://' + esc(link.replace(/^https?:\/\//, '')) + '#Intent;scheme=https;package=com.android.chrome;end">Mở bằng Chrome</a>', cp = '<button type="button" class="hub-b nhe" data-chep="1">Sao chép link</button>';
+    if (trongApp()) {
+      ten = 'Mở hub bằng ' + (i ? 'Safari' : 'Chrome');
+      h = i ? ol(['Bấm dấu <b>⋯</b> ở góc trên bên phải.', 'Chọn <b>Mở bằng trình duyệt</b> hoặc <b>Mở bằng Safari</b>.', 'Không thấy thì bấm Sao chép link, mở Safari, dán vào ô địa chỉ.']) + cp : '<p>Đang mở bên trong ' + (b === 'App khác' ? 'app khác' : b) + ', ở đây không cài được. Mở bằng Chrome rồi bấm <b>Cài app</b>.</p>' + chr + cp;
+    } else if (i) {
+      ten = 'Cài trên iPhone, iPad';
+      h = ol(['Bấm nút <b>Chia sẻ</b> (ô vuông có mũi tên lên). Không thấy thì bấm <b>⋯</b> trước.', 'Kéo xuống, chọn <b>Thêm vào MH chính</b>.', 'Có dòng <b>Mở dưới dạng ứng dụng web</b> thì để bật. Bấm <b>Thêm</b>.', 'Mở biểu tượng <b>Training Hub</b>, đăng nhập một lần bằng mật khẩu Field Report. Không phải xin duyệt.']);
+    } else if (/^(Chrome|Edge|Samsung Internet)$/.test(b)) {
+      ten = 'Cài bằng ' + b;
+      h = (ls('cai') ? '<p>Hub đã cài trên máy này. Tìm biểu tượng <b>Training Hub</b> ngoài màn hình hoặc trong danh sách ứng dụng.</p>' : '') +
+        ol([b === 'Samsung Internet' ? 'Bấm menu <b>≡</b>, chọn <b>Thêm trang vào</b>, rồi <b>Màn hình chính</b>.' : 'Bấm menu <b>⋮</b> ở góc trên bên phải' + (b === 'Edge' ? ' hoặc phía dưới' : '') + ', chọn <b>Thêm vào màn hình chính</b> hoặc <b>Cài đặt ứng dụng</b>.', 'Được hỏi thì chọn <b>Cài đặt</b>, không chọn Tạo lối tắt.', 'Đợi vài giây, mở biểu tượng mới. Xóa biểu tượng cũ nếu có.']) +
+        (b === 'Chrome' ? '' : '<p>Cài xong vẫn thấy thanh địa chỉ web thì cài bằng Chrome.</p>' + chr);
+    } else {
+      ten = esc(b) + ' chỉ lưu được lối tắt';
+      h = '<p>Muốn có app không còn thanh địa chỉ thì mở bằng Chrome, đăng nhập bằng mật khẩu Field Report rồi bấm <b>Cài app</b>.</p>' + chr + cp;
+    }
+    var x = bang(ten, h), c = $('[data-chep]', x); if (c) c.onclick = function () { chep(link, c); };
+  }
 
   // ════════ DÒNG NHẮC BÀI TEST ════════
   function trangDang() { var x = $('.module.active'); return x ? x.id : ''; }
@@ -530,7 +596,7 @@
   /** Mã SKU (dùng trong hub) có đang nằm trong danh mục "sẽ ngưng khi hết hàng" không */
   function off(sku) { return !!(S.d && (S.d.hscb || []).some(function (h) { return h.sku === sku && tatDan(h.en); })); }
   var TRANG = { 'm-d-price': trangGia, 'm-d-store': trangDiem, 'm-d-hscb': trangHoSo };
-  function mTrang(id) { if (S.ve && TRANG[id]) TRANG[id](); nhac(); }
+  function mTrang(id) { if (S.ve && TRANG[id]) TRANG[id](); nhac(); moiCai(); }
   function veLai() { // có dữ liệu mới hoặc đổi ngôn ngữ: vẽ lại trang đang mở, giữ chỗ đang gõ
     var id = trangDang(), a = D.activeElement, o = a && a.id && /^d[psh]Q$/.test(a.id) ? [a.id, a.selectionStart] : null, y = window.pageYOffset;
     theVung(); mTrang(id); if (!TRANG[id]) return;

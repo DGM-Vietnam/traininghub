@@ -1,0 +1,18 @@
+{
+  "id": "/traininghub/",
+  "name": "DGM Sales Training Hub",
+  "short_name": "Training Hub",
+  "description": "Tài liệu và bài kiểm tra của đội Sales DGM.",
+  "lang": "vi",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b0b0c",
+  "theme_color": "#1B3A57",
+  "prefer_related_applications": false,
+  "icons": [
+    { "src": "img/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "img/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "img/icon-mask.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
