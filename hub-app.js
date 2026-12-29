@@ -1,6 +1,6 @@
 /*!
  * DGM TRAINING HUB: đăng nhập và dữ liệu 2026 (hub-app.js)
- * Phiên bản 1.3 (28/12/2026), đi cùng hub v4.3 và máy chủ Quiz.gs 5.1
+ * Phiên bản 1.3 (28/12/2026), đi cùng hub v4.4 và máy chủ Quiz.gs 5.2
  * Thay đổi so với 1.2: cài hub ra màn hình chính (nút ở màn hình đăng nhập, đầu trang, menu tên).
  * Thay đổi của 1.2 so với 1.0:
  *  - Bỏ dòng nhắc tạo bài test ở đầu trang của Manager. Dòng ở đầu trang chỉ hiện với người còn bài test đang mở phải làm.
@@ -21,7 +21,7 @@
   // Link Web App của Quiz.gs (Deploy > Web app, kết thúc bằng /exec). quiz.js dùng chung link này.
   var API = window.DGM_QUIZ_API || 'https://script.google.com/macros/s/AKfycbwhcJp90kcx5yIcF1m6bpzVWsiXBLT7nGZoB4dpmq7ZWb26vrYIxZXaUIkoCrzjU1LcXw/exec';
   var FIELD = 'https://dgm-vietnam.github.io/fieldreport/';
-  var BAN = 'v4.3';
+  var BAN = 'v4.4';
   var CHO = 60000;        // máy chủ không trả lời sau 60 giây thì báo lỗi
   var MOI = 50;           // số điểm bán hiện mỗi lần
   window.DGM_QUIZ_API = API;

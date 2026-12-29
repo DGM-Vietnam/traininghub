@@ -1,7 +1,8 @@
 /*!
  * DGM Sales Quiz: tab "Kiểm tra" của Sales Training Hub
- * Phiên bản 5.1 (25/12/2026), đi cùng hub-app.js 1.2 và máy chủ Quiz.gs 5.1
- * Thay đổi:
+ * Phiên bản 5.2 (30/12/2026), đi cùng hub-app.js 1.3 và máy chủ Quiz.gs 5.2
+ * Thay đổi: tên 4 đề Back Office (Sales Admin, Compliance, Trade Marketing, Digital Marketing), 2 chủ đề mới, bộ lọc ngân hàng câu theo vị trí.
+ * Từ bản 5.1:
  *  1. Tạo bài test tháng kèm mật khẩu. Cả team thấy bài ngay, nhập đúng mật khẩu là làm được.
  *  2. Mật khẩu hiện ở bảng theo dõi, đổi được, và có sẵn trong tin nhắn gửi Zalo.
  *  3. Manager làm bài như mọi người, nút Làm bài có ở cả phần quản lý.
@@ -36,8 +37,8 @@
   function pctClass(p) { return p == null ? '' : p >= 80 ? 'good' : p >= 65 ? 'mid' : 'bad'; }
   var REGION_VI = { North: 'Miền Bắc', Central: 'Miền Trung', South: 'Miền Nam', Nationwide: 'Toàn quốc', All: 'Toàn quốc' };
   var CH_VI = { GT: 'GT', MT: 'MT', HRC: 'B2B/HoReCa', BO: 'Back Office', ALL: 'Quản lý' };
-  var TOPIC_VI = { CTY: 'Công ty & Thương hiệu', SP: 'Sản phẩm & Điểm mạnh', DT: 'Đối thủ & Định vị', KN: 'Kỹ năng bán hàng', QT: 'Quy trình & Checklist', APP: 'Ứng dụng báo cáo', SAM: 'Sampling', NCD: 'Nước cốt dừa 65ml', LUAT: 'Luật & Nhãn hàng', VIET: 'Viết & Giao tiếp' };
-  var TRACK_VI = { ALL: 'Chung', GT: 'Kênh GT', MT: 'Kênh MT', HRC: 'B2B / HoReCa', BO: 'Back Office', AUTO: 'Theo kênh nhân viên' };
+  var TOPIC_VI = { CTY: 'Công ty & Thương hiệu', SP: 'Sản phẩm & Điểm mạnh', DT: 'Đối thủ & Định vị', KN: 'Kỹ năng bán hàng', QT: 'Quy trình & Checklist', APP: 'Ứng dụng báo cáo', SAM: 'Sampling', NCD: 'Nước cốt dừa 65ml', LUAT: 'Luật & Nhãn hàng', VIET: 'Viết & Giao tiếp', MEM: 'Kỹ năng mềm', CM: 'Chuyên môn Back Office' };
+  var TRACK_VI = { ALL: 'Chung', GT: 'Kênh GT', MT: 'Kênh MT', HRC: 'B2B / HoReCa', BO: 'Back Office', ADM: 'Sales Admin', CPL: 'Compliance', TMK: 'Trade Marketing', DMK: 'Digital Marketing', AUTO: 'Theo kênh nhân viên' };
   var LEVEL_VI = { AUTO: 'Theo chức danh', CO_BAN: 'Cơ bản', NANG_CAO: 'Nâng cao' };
   var LVL_VI = { 1: 'Cơ bản', 2: 'Trung bình', 3: 'Nâng cao' };
   var TYPE_VI = { PROBATION: 'Trả bài thử việc', DINHKY: 'Kiểm tra định kỳ', LUYENTAP: 'Luyện tập' };
@@ -559,7 +560,7 @@
         '<div class="row"><div><label class="f" for="ns-month">Tháng</label><select id="ns-month">' + thang.map(function (m) { return '<option value="' + m + '">Tháng ' + chu(m) + '</option>'; }).join('') + '</select></div>' +
         '<div><label class="f" for="ns-name">Tên bài test</label><input id="ns-name" type="text" maxlength="60" autocomplete="off"></div>' +
         '<div id="ns-mk"><label class="f" for="ns-pw">Mật khẩu bài test</label><input id="ns-pw" type="text" maxlength="30" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" value="' + soMoi() + '"><div class="muted" style="margin-top:4px">Đặt sẵn 4 số, sửa lại được. Chữ hoa, chữ thường như nhau.</div></div></div>' +
-        '<div class="row"><div><label class="f" for="ns-track">Ai làm bài</label><select id="ns-track"><option value="AUTO">Cả team, đề theo kênh từng người</option><option value="ALL">Cả team, chỉ phần kiến thức chung</option><option value="GT">Chỉ kênh GT</option><option value="MT">Chỉ kênh MT</option><option value="BO">Chỉ Back office</option></select></div>' +
+        '<div class="row"><div><label class="f" for="ns-track">Ai làm bài</label><select id="ns-track"><option value="AUTO">Cả team, đề theo từng vị trí</option><option value="ALL">Cả team, chỉ phần kiến thức chung</option><option value="GT">Chỉ kênh GT</option><option value="MT">Chỉ kênh MT</option><option value="BO">Chỉ Back Office, đề theo vị trí</option></select></div>' +
         '<div><label class="f" for="ns-level">Độ khó</label><select id="ns-level"><option value="AUTO">Theo chức danh từng người</option><option value="CO_BAN">Cơ bản cho tất cả</option><option value="NANG_CAO">Nâng cao cho tất cả</option></select></div></div>' +
         '<div class="row"><div><label class="f" for="ns-dur">Thời gian (phút)</label><input id="ns-dur" type="number" inputmode="numeric" min="5" max="120" value="' + (Number(c.DURATION_MIN) || 30) + '"></div><div><label class="f" for="ns-pass">Điểm đạt (%)</label><input id="ns-pass" type="number" inputmode="numeric" min="10" max="100" value="' + (Number(c.PASS_PCT) || 80) + '"></div></div>' +
         '<label class="chk"><input type="checkbox" id="ns-reveal" checked> Cho xem đáp án và giải thích ngay sau khi nộp</label>' +
@@ -938,7 +939,7 @@
       var self = this;
       self.el().innerHTML = '<div class="card noprint"><h2>📚 Ngân hàng câu hỏi — đáp án &amp; giải thích</h2><div class="muted">Tài liệu chuẩn để Leader training định kỳ. Sửa / thêm câu trực tiếp ở tab QUESTIONS của Google Sheet (đặt Active = FALSE để tạm ẩn câu).</div>' +
         '<div class="row" style="margin-top:8px"><div><select id="bk-t"><option value="">Tất cả chủ đề</option>' + Object.keys(TOPIC_VI).map(function (k) { return '<option value="' + k + '">' + esc(TOPIC_VI[k]) + '</option>'; }).join('') + '</select></div>' +
-        '<div><select id="bk-k"><option value="">Tất cả kênh</option>' + ['ALL', 'GT', 'MT', 'HRC', 'BO'].map(function (k) { return '<option value="' + k + '">' + esc(TRACK_VI[k]) + '</option>'; }).join('') + '</select></div>' +
+        '<div><select id="bk-k"><option value="">Tất cả kênh</option>' + ['ALL', 'GT', 'MT', 'HRC', 'BO', 'ADM', 'CPL', 'TMK', 'DMK'].map(function (k) { return '<option value="' + k + '">' + esc(TRACK_VI[k]) + '</option>'; }).join('') + '</select></div>' +
         '<div><select id="bk-l"><option value="">Mọi độ khó</option><option value="1">Cơ bản</option><option value="2">Trung bình</option><option value="3">Nâng cao</option></select></div>' +
         '<div><input type="text" id="bk-q" placeholder="Tìm từ khóa…"></div></div><div style="margin-top:10px"><button class="btn ghost sm" id="bk-p">🖨️ In bộ đáp án đang lọc</button></div></div><div class="card" id="bk-out"><span class="spin"></span></div>';
       var draw = function () {
